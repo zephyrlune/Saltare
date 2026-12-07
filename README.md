@@ -77,8 +77,6 @@ VITE_FIREBASE_MESSAGING_SENDER_ID=
 VITE_FIREBASE_APP_ID=
 ```
 
-In the Firebase console, enable **Authentication → Sign-in method → Anonymous**, and publish the rules from `firestore.rules` (**Firestore Database → Rules**).
-
 Then run:
 
 ```bash
