@@ -1,22 +1,26 @@
 import { useEffect, useState } from 'react'
-import { PixelSky, PixelWindow } from './game.jsx'
-import { getTopScores } from './scores.js'
+import { getPlayerStanding, getTopScores } from './scores.js'
+import { Critter, Sparkle, StarShape, StoryBackdrop } from './scenery.jsx'
 import styles from './leaderboard.module.css'
+import { SoundToggle } from './SoundToggle.jsx'
 
-
-function useLeaderboard() {
+function useLeaderboard(currentId) {
 	const [status, setStatus] = useState('loading')
 	const [entries, setEntries] = useState([])
+	const [standing, setStanding] = useState(null)
 	const [reloadKey, setReloadKey] = useState(0)
 
 	useEffect(() => {
 		let active = true
-		setStatus('loading')
 
 		getTopScores()
-			.then((scores) => {
+			.then(async (scores) => {
+				/* if this dancer isn't in the top list, also fetch their own entry and rank */
+				const inTop = scores.some((entry) => entry.id === currentId)
+				const own = currentId && !inTop ? await getPlayerStanding(currentId).catch(() => null) : null
 				if (!active) return
 				setEntries(scores)
+				setStanding(own)
 				setStatus(scores.length ? 'ready' : 'empty')
 			})
 			.catch(() => {
@@ -24,97 +28,118 @@ function useLeaderboard() {
 			})
 
 		return () => { active = false }
-	}, [reloadKey])
+	}, [reloadKey, currentId])
 
-	return { entries, status, reload: () => setReloadKey((value) => value + 1) }
-}
-
-function RankBadge({ rank }) {
-	const colors = { 1: ['#f5c518', '#a78000'], 2: ['#c9d1dc', '#7f8996'], 3: ['#c77d3a', '#824a20'] }
-	const [fill, outline] = colors[rank]
-	return (
-		<span className={styles.rankBadge} aria-hidden="true">
-			<svg viewBox="0 0 12 12" width="24" height="24">
-				<rect x="3" y="0" width="6" height="1" fill={outline} />
-				<rect x="2" y="1" width="8" height="2" fill={outline} />
-				<rect x="1" y="3" width="10" height="5" fill={outline} />
-				<rect x="2" y="8" width="8" height="2" fill={outline} />
-				<rect x="4" y="10" width="4" height="2" fill={outline} />
-				<rect x="3" y="2" width="6" height="6" fill={fill} />
-				<rect x="4" y="8" width="4" height="2" fill={fill} />
-			</svg>
-		</span>
-	)
-}
-
-function LeaderboardTable({ entries, playerName }) {
-	const visibleEntries = [...entries]
-	const playerIndex = visibleEntries.findIndex((entry) => entry.name.toLowerCase() === playerName?.toLowerCase())
-	if (playerName && playerIndex < 0) {
-		visibleEntries.push({ id: 'player-pinned', name: playerName, score: 0, pinned: true })
+	const reload = () => {
+		setStatus('loading')
+		setReloadKey((value) => value + 1)
 	}
 
+	return { entries, standing, status, reload }
+}
+
+const MEDALS = {
+	1: { fill: '#ffd43b', shine: '#fff8c9', ribbon: '#f26b1d' },
+	2: { fill: '#dfe9f5', shine: '#ffffff', ribbon: '#1e6fe0' },
+	3: { fill: '#f0a46a', shine: '#ffe0c4', ribbon: '#3e8a5e' },
+}
+
+function Medal({ rank }) {
+	const medal = MEDALS[rank]
 	return (
-		<div className={styles.tableScroll} role="region" aria-label="Overall leaderboard" tabIndex="0">
-			<table className={styles.table}>
-				<thead><tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col">Score</th></tr></thead>
-				<tbody>
-					{visibleEntries.map((entry, index) => {
-						const isPlayer = entry.name.toLowerCase() === playerName?.toLowerCase()
-						return (
-							<tr key={entry.id} className={`${styles.tableRow} ${isPlayer ? styles.playerRow : ''} ${entry.pinned ? styles.pinnedRow : ''}`} style={{ '--row-delay': `${Math.min(index, 3) * 55}ms` }}>
-								<td>{index < 3 && !entry.pinned ? <><RankBadge rank={index + 1} /><span className={styles.visuallyHidden}>{index + 1}</span></> : <span className={styles.rankNumber}>{entry.pinned ? '-' : index + 1}</span>}</td>
-								<th scope="row">{entry.name}{isPlayer && <><span className={styles.youTag}>YOU</span><span className={styles.visuallyHidden}>Your score</span></>}</th>
-								<td><span className={styles.scoreCell}>{entry.score}<span className={styles.scoreTrack}><span className={styles.scoreFill} style={{ width: `${entry.score}%` }} /></span></span></td>
-							</tr>
-						)
-					})}
-				</tbody>
-			</table>
-		</div>
+		<svg className={styles.medal} viewBox="0 0 48 52" aria-hidden="true">
+			<path d="M14 2 L22 22 L16 26 L8 6Z" fill={medal.ribbon} stroke="var(--ink)" strokeWidth="3" strokeLinejoin="round" />
+			<path d="M34 2 L26 22 L32 26 L40 6Z" fill={medal.ribbon} stroke="var(--ink)" strokeWidth="3" strokeLinejoin="round" />
+			<circle cx="24" cy="32" r="17" fill={medal.fill} stroke="var(--ink)" strokeWidth="3" />
+			<ellipse cx="18" cy="25" rx="5" ry="3" fill={medal.shine} transform="rotate(-30 18 25)" />
+			<text x="24" y="38.5" textAnchor="middle" fontFamily="Cherry Bomb One, Fredoka, sans-serif" fontSize="18" fill="var(--ink)">{rank}</text>
+		</svg>
 	)
 }
 
-function EmptyState() {
-	return <div className={styles.emptyState}>
-		<svg className={styles.trophy} viewBox="0 0 32 28" width="64" height="56" aria-hidden="true">
-			<path fill="#a78000" d="M8 2h16v4h4v8h-4v4h-4v4h4v4H8v-4h4v-4H8v-4H4V6h4V2ZM4 8v4h4V8H4Zm20 0v4h4V8h-4Z" />
-			<path fill="#f5c518" d="M11 5h10v9l-5 4-5-4V5ZM8 8h3v6H8V8Zm13 0h3v6h-3V8Zm-7 13h4v3h-4v-3Z" />
-		</svg>
-		<strong>NO SCORES YET</strong><span>Finish a dance to claim the first spot.</span>
+function LeaderboardList({ entries, standing, currentId }) {
+	const rows = entries.map((entry, index) => ({ ...entry, rank: index + 1 }))
+	if (standing) rows.push({ ...standing, pinned: true })
+
+	return (
+		<ol className={styles.list} aria-label="Top dancers">
+			{rows.map((entry, index) => {
+				const { rank } = entry
+				const isPlayer = entry.id === currentId
+				const podium = rank <= 3 && !entry.pinned
+				return (
+					<li key={entry.id} className={`${styles.row} ${podium ? styles[`podium${rank}`] : ''} ${isPlayer ? styles.playerRow : ''} ${entry.pinned ? styles.pinnedRow : ''}`} style={{ '--row-delay': `${Math.min(index, 8) * 60}ms` }}>
+						<span className={styles.rank}>
+							{podium ? <><Medal rank={rank} /><span className={styles.visuallyHidden}>Rank {rank}</span></> : <span className={styles.rankNumber}>{rank}</span>}
+						</span>
+						<span className={styles.name}>
+							<Critter kind={entry.avatar || 'bunny'} className={styles.rowCritter} still />
+							<span className={styles.nameText}>{entry.name}</span>
+							{isPlayer && <span className={styles.youTag}>you!</span>}
+						</span>
+						<span className={styles.scoreCell}>
+							<span className={styles.scoreTrack} aria-hidden="true"><span className={styles.scoreFill} style={{ width: `${Math.max(0, Math.min(100, entry.score))}%` }} /></span>
+							<strong>{entry.score}</strong>
+							<StarShape className={styles.rowStar} />
+						</span>
+					</li>
+				)
+			})}
+		</ol>
+	)
+}
+
+function EmptyState({ onPlay }) {
+	return <div className={styles.message}>
+		<Critter kind="bear" className={styles.messageCritter} still />
+		<strong>No stars yet!</strong>
+		<span>Be the very first dancer on the board.</span>
+		{onPlay && <button type="button" className="candy-btn candy-btn--primary" onClick={onPlay}>Let&rsquo;s dance!</button>}
 	</div>
 }
 
-function StatusBar({ status, count, label }) {
-	return <footer className={styles.statusBar}><span>{status === 'loading' ? 'LOADING...' : `${count} PLAYERS`}</span><span>{label}</span></footer>
-}
-
-export function LeaderboardScreen({ playerName = '', onBack }) {
-	const [maximized, setMaximized] = useState(false)
-	const { entries, status, reload } = useLeaderboard()
+export function LeaderboardScreen({ currentId = null, onBack, onPlay }) {
+	const { entries, standing, status, reload } = useLeaderboard(currentId)
 
 	return (
-		<main className={styles.desktopScreen}>
-			<PixelSky className={styles.wallpaper} />
-			<div className={styles.wallpaperDots} aria-hidden="true" />
-			<div className={styles.leaderboardWindowWrap}>
-				<PixelWindow
-					title="LEADERBOARD.EXE"
-					ariaLabel="Saltare leaderboard window"
-					onClose={onBack}
-					onExpand={() => setMaximized((value) => !value)}
-					expanded={maximized}
-					className={`${styles.leaderboardWindow} ${maximized ? styles.maximized : ''}`}
-				>
-					<div className={styles.leaderboardBody}>
-						{status === 'loading' && <div className={styles.loadingRows}>{Array.from({ length: 6 }, (_, index) => <div key={index} className={styles.skeletonRow} />)}</div>}
-						{status === 'empty' && <EmptyState />}
-						{status === 'error' && <div className={styles.errorState}><strong>COULD NOT LOAD SCORES</strong><button type="button" className={styles.winButton} onClick={reload}>Retry</button></div>}
-						{status === 'ready' && <LeaderboardTable entries={entries} playerName={playerName} />}
-						<StatusBar status={status} count={entries.length} label="OVERALL SCORES" />
+		<main className={styles.screen}>
+			<StoryBackdrop road={false} className={styles.backdrop} />
+
+			<section className={styles.book} aria-labelledby="board-title">
+				<header className={styles.header}>
+					<button type="button" className={`candy-btn candy-btn--small ${styles.backButton}`} onClick={onBack}>
+						<svg className="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 5.3a1 1 0 0 1 0 1.4L9.4 12l5.3 5.3a1 1 0 1 1-1.4 1.4l-6-6a1 1 0 0 1 0-1.4l6-6a1 1 0 0 1 1.4 0Z" fill="currentColor" /></svg>
+						Back
+					</button>
+					<div className={styles.banner}>
+						<Sparkle className={styles.bannerSparkle} color="var(--sun)" />
+						<h1 id="board-title">Star Dancers</h1>
+						<Sparkle className={styles.bannerSparkle} color="var(--sun)" />
 					</div>
-				</PixelWindow>
-			</div>
+					<SoundToggle className={styles.soundButton} />
+				</header>
+
+				<div className={styles.columns} aria-hidden="true"><span>Rank</span><span>Dancer</span><span>Score</span></div>
+
+				<div className={styles.body} tabIndex={status === 'ready' ? 0 : undefined} role={status === 'ready' ? 'region' : undefined} aria-label={status === 'ready' ? 'Leaderboard scores' : undefined}>
+					{status === 'loading' && <div className={styles.loadingRows} role="status" aria-label="Loading scores">{Array.from({ length: 6 }, (_, index) => <div key={index} className={styles.skeletonRow} style={{ animationDelay: `${index * 100}ms` }} />)}</div>}
+					{status === 'empty' && <EmptyState onPlay={onPlay} />}
+					{status === 'error' && <div className={styles.message}>
+						<Critter kind="kitty" className={styles.messageCritter} still />
+						<strong>Oh no, the stars got lost!</strong>
+						<span>We couldn&rsquo;t load the scores.</span>
+						<button type="button" className="candy-btn candy-btn--sky" onClick={reload}>Try again</button>
+					</div>}
+					{status === 'ready' && <LeaderboardList entries={entries} standing={standing} currentId={currentId} />}
+				</div>
+
+				<footer className={styles.footer}>
+					<span>{status === 'loading' ? 'Counting the stars…' : `${entries.length} dancer${entries.length === 1 ? '' : 's'}`}</span>
+					<span>Top 10 of all time</span>
+				</footer>
+
+				<Critter kind="bunny" className={styles.peekCritter} delay={-0.4} />
+			</section>
 		</main>
 	)
 }

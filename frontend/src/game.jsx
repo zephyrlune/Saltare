@@ -1,128 +1,38 @@
-import { useEffect, useReducer, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import styles from './game.module.css'
+import { Critter, Sparkle, StarShape, StoryBackdrop } from './scenery.jsx'
+import { SoundToggle } from './SoundToggle.jsx'
+import { sounds } from './music.js'
 
-const SKY_WIDTH = 320
-const SKY_HEIGHT = 213
+const TOTAL_ROUNDS = 3
 
-function drawSky(context) {
-	const bands = ['#fff8d9', '#f6f2d8', '#e4e8f3', '#cbd7ef', '#b5c7ed', '#a3bbea']
-	const bandHeight = 36
-
-	context.clearRect(0, 0, SKY_WIDTH, SKY_HEIGHT)
-	bands.forEach((color, index) => {
-		context.fillStyle = color
-		context.fillRect(0, index * bandHeight, SKY_WIDTH, bandHeight + 2)
-		if (index < bands.length - 1) {
-			context.fillStyle = bands[index + 1]
-			for (let x = 0; x < SKY_WIDTH; x += 2) {
-				for (let y = (index + 1) * bandHeight; y < (index + 1) * bandHeight + 2; y += 2) {
-					if ((x / 2 + y / 2) % 2 === 0) context.fillRect(x, y, 2, 2)
-				}
-			}
-		}
-	})
+function HomeIcon() {
+	return <svg className="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11.3 3.3a1 1 0 0 1 1.4 0l8 7.6A1 1 0 0 1 20 12.6h-1.5V20a1 1 0 0 1-1 1H14v-5.5h-4V21H6.5a1 1 0 0 1-1-1v-7.4H4a1 1 0 0 1-.7-1.7l8-7.6Z" fill="currentColor" /></svg>
 }
 
-export function PixelSky({ className = '' }) {
-	const canvasRef = useRef(null)
-
-	useEffect(() => {
-		const context = canvasRef.current?.getContext('2d')
-		if (!context) return undefined
-		drawSky(context)
-		return undefined
-	}, [])
-
-	return <canvas ref={canvasRef} className={`${styles.sky} ${className}`} width={SKY_WIDTH} height={SKY_HEIGHT} aria-hidden="true" />
-}
-
-function WindowButton({ label, className, onClick, pressed = false, buttonRef }) {
-	return <button ref={buttonRef} className={`${styles.windowButton} ${className}`} type="button" aria-label={label} aria-pressed={label === 'Toggle full window' ? pressed : undefined} onClick={onClick}>{label === 'Close' ? '×' : '↗'}</button>
-}
-
-export function PixelWindow({ title, onClose, onExpand, expanded = false, children, ariaLabel, className = '', style, onFocus, onDragStart, closeButtonRef }) {
+function RoundStars({ round, finished }) {
 	return (
-		<div className={`${styles.windowShell} ${className}`} style={style} onPointerDown={onFocus}>
-			<section className={styles.pixelWindow} aria-label={ariaLabel || title}>
-				<header className={styles.windowTitlebar} onPointerDown={onDragStart}>
-					<span>{title}</span>
-					<div className={styles.windowControls}>
-						{onExpand && <WindowButton label="Toggle full window" pressed={expanded} className={styles.expandButton} onClick={onExpand} />}
-						<WindowButton buttonRef={closeButtonRef} label="Close" className={styles.closeButton} onClick={onClose} />
-					</div>
-				</header>
-				<div className={styles.windowInner}>{children}</div>
-			</section>
+		<div className={styles.roundStars} role="status" aria-live="polite">
+			<span className={styles.visuallyHidden}>{finished ? 'All rounds complete' : `Round ${round} of ${TOTAL_ROUNDS}`}</span>
+			<span className={styles.roundLabel} aria-hidden="true">{finished ? 'All done!' : `Round ${round}`}</span>
+			<span className={styles.starRow} aria-hidden="true">
+				{Array.from({ length: TOTAL_ROUNDS }, (_, index) => {
+					const number = index + 1
+					const done = finished || number < round
+					const current = !finished && number === round
+					return <span key={number} className={`${styles.roundStar} ${current ? styles.currentStar : ''}`}><StarShape filled={done || current} /></span>
+				})}
+			</span>
 		</div>
 	)
 }
 
-function reducer(state, action) {
-	switch (action.type) {
-		case 'focus':
-			return { ...state, z: { ...state.z, [action.id]: Math.max(...Object.values(state.z)) + 1 } }
-		case 'togglePopup':
-			return { ...state, popupOpen: !state.popupOpen }
-		case 'closePopup':
-			return { ...state, popupOpen: false }
-		case 'openWarning':
-			return { ...state, warningOpen: true }
-		case 'closeWarning':
-			return { ...state, warningOpen: false }
-		case 'toggleMax':
-			return { ...state, maximized: !state.maximized }
-		case 'move':
-			return { ...state, positions: { ...state.positions, popup: action.position } }
-		default:
-			return state
-	}
-}
-
-function initialState() {
-	const popupWidth = Math.min(window.innerWidth * 0.34, 360)
-	return {
-		popupOpen: true,
-		warningOpen: false,
-		maximized: false,
-		positions: { popup: { x: Math.max(24, Math.min(window.innerWidth * 0.58, window.innerWidth - popupWidth - 24)), y: Math.max(24, window.innerHeight * 0.12) } },
-		z: { main: 2, popup: 3 },
-	}
-}
-
-function MainWindow({ round, totalRounds, finished, onClose, onExpand, maximized, children, finishedContent, closeRef, onFocus, onDragStart }) {
-	return (
-		<PixelWindow
-			title="SALTARE.EXE"
-			ariaLabel="Saltare game window"
-			onClose={onClose}
-			onExpand={onExpand}
-			onFocus={onFocus}
-			onDragStart={onDragStart}
-			closeButtonRef={closeRef}
-			expanded={maximized}
-			className={`${styles.mainWindow} ${maximized ? styles.maximized : ''}`}
-			style={{ zIndex: 2 }}
-		>
-			<div className={styles.mainContent}>
-				{!finished && children}
-				{finished && (finishedContent || <div className={styles.finished} role="status" aria-live="polite">Finished!</div>)}
-				<div className={styles.contentScanlines} aria-hidden="true" />
-				<div className={styles.contentVignette} aria-hidden="true" />
-			</div>
-			<footer className={styles.statusBar}>
-				<span>ROUND {round} / {totalRounds}</span>
-			</footer>
-		</PixelWindow>
-	)
-}
-
-function WarningDialog({ onYes, onNo, returnFocusRef }) {
-	const noRef = useRef(null)
+function LeaveDialog({ onYes, onNo }) {
+	const stayRef = useRef(null)
 	const dialogRef = useRef(null)
-	const dialogCloseRef = useRef(null)
 
 	useEffect(() => {
-		noRef.current?.focus()
+		stayRef.current?.focus()
 		const handleKeyDown = (event) => {
 			if (event.key === 'Escape') onNo()
 			if (event.key !== 'Tab') return
@@ -137,198 +47,340 @@ function WarningDialog({ onYes, onNo, returnFocusRef }) {
 		return () => document.removeEventListener('keydown', handleKeyDown)
 	}, [onNo])
 
-	const handleClose = () => {
-		onNo()
-		window.requestAnimationFrame(() => returnFocusRef.current?.focus())
-	}
-
 	return (
-		<div className={styles.modalBackdrop} onMouseDown={(event) => event.target === event.currentTarget && handleClose()}>
-			<section ref={dialogRef} className={styles.warningDialog} role="alertdialog" aria-modal="true" aria-labelledby="warning-title">
-				<header className={styles.warningTitlebar}>
-					<span id="warning-title">WARNING</span>
-					  <button ref={dialogCloseRef} className={styles.dialogClose} type="button" aria-label="Close" onClick={handleClose}>×</button>
-				</header>
-				<div className={styles.warningBody}>
-					<p>DO YOU WANT TO<br />GO BACK?</p>
-					<div className={styles.dialogActions}>
-						<button type="button" onClick={onYes}>Yes</button>
-						<button ref={noRef} type="button" onClick={onNo}>No</button>
-					</div>
+		<div className={styles.modalBackdrop} onMouseDown={(event) => event.target === event.currentTarget && onNo()}>
+			<section ref={dialogRef} className={styles.leaveDialog} role="alertdialog" aria-modal="true" aria-labelledby="leave-title" aria-describedby="leave-copy">
+				<Critter kind="bunny" className={styles.dialogCritter} still />
+				<h2 id="leave-title">Leave the dance floor?</h2>
+				<p id="leave-copy">Your stars from this dance won&rsquo;t be saved.</p>
+				<div className={styles.dialogActions}>
+					<button ref={stayRef} type="button" className="candy-btn candy-btn--primary" onClick={onNo}>Keep dancing</button>
+					<button type="button" className="candy-btn" onClick={onYes}>Go home</button>
 				</div>
 			</section>
 		</div>
 	)
 }
 
-export function DesktopScreen({ round = 1, totalRounds = 3, status = 'playing', onBack, children, finishedContent }) {
-	const [state, dispatch] = useReducer(reducer, undefined, initialState)
-	const closeButtonRef = useRef(null)
+export function GameScreen({ round = 1, status = 'playing', onBack, children, finishedContent }) {
+	const [leaving, setLeaving] = useState(false)
+	const homeRef = useRef(null)
 	const finished = status === 'finished'
 
-	const closeWarning = () => {
-		dispatch({ type: 'closeWarning' })
-		window.requestAnimationFrame(() => closeButtonRef.current?.focus())
+	const stay = () => {
+		setLeaving(false)
+		window.requestAnimationFrame(() => homeRef.current?.focus())
 	}
 
 	return (
-		<main className={styles.desktopScreen}>
-			<PixelSky className={styles.wallpaper} />
-			<div className={styles.wallpaperDots} aria-hidden="true" />
-			<div className={styles.spriteLayer} aria-hidden="true"><span>✦</span><span>♥</span><span>✧</span></div>
-			<MainWindow
-				round={round}
-				totalRounds={totalRounds}
-				finished={finished}
-				maximized={state.maximized}
-				onClose={() => dispatch({ type: 'openWarning' })}
-				onExpand={() => dispatch({ type: 'toggleMax' })}
-				finishedContent={finishedContent}
-				closeRef={closeButtonRef}
-				onFocus={() => dispatch({ type: 'focus', id: 'main' })}
-			>{children}</MainWindow>
-			{state.warningOpen && <WarningDialog returnFocusRef={closeButtonRef} onNo={closeWarning} onYes={onBack} />}
+		<main className={styles.gameScreen}>
+			<StoryBackdrop road={false} className={styles.backdrop} />
+
+			<header className={styles.topBar}>
+				<button ref={homeRef} type="button" className={`candy-btn candy-btn--small ${styles.homeButton}`} onClick={() => setLeaving(true)}><HomeIcon />Home</button>
+				<RoundStars round={round} finished={finished} />
+				<div className={styles.topRight}>
+					<p className={styles.brand} aria-hidden="true">Saltare</p>
+					<SoundToggle />
+				</div>
+			</header>
+
+			<section className={styles.stage} aria-label="Dance stage">
+				<span className={`${styles.tape} ${styles.tapeLeft}`} aria-hidden="true" />
+				<span className={`${styles.tape} ${styles.tapeRight}`} aria-hidden="true" />
+				<Sparkle className={`${styles.cornerSparkle} ${styles.sparkleA}`} color="var(--sun)" />
+				<Sparkle className={`${styles.cornerSparkle} ${styles.sparkleB}`} color="var(--peach)" />
+				<div className={styles.stageInner}>
+					{finished ? (finishedContent || <div className={styles.finished} role="status">All done!</div>) : children}
+				</div>
+				<Critter kind="kitty" className={styles.stageCritter} delay={-0.2} />
+			</section>
+
+			{leaving && <LeaveDialog onNo={stay} onYes={onBack} />}
 		</main>
 	)
 }
 
-export function GameScreen(props) {
-	return <DesktopScreen {...props} />
+function SaveStatus({ save, onRetry }) {
+	if (save.status === 'saving') return <p className={styles.saveStatus} role="status">Saving your stars…</p>
+	if (save.status === 'error') return (
+		<p className={`${styles.saveStatus} ${styles.saveError}`} role="status">
+			Oops, we couldn&rsquo;t save your score.
+			<button type="button" className="candy-btn candy-btn--small" onClick={onRetry}>Try again</button>
+		</p>
+	)
+	if (save.status !== 'saved') return null
+	if (save.isNewBest) return <p className={`${styles.saveStatus} ${styles.saveBest}`} role="status"><StarShape className={styles.saveStar} />{save.previousBest === null ? 'You’re on the leaderboard!' : 'New best score!'}</p>
+	return <p className={styles.saveStatus} role="status">Saved! Your best is still <strong>{save.best}</strong></p>
 }
 
-export function GameResults({ roundScores = [], finalScore = 0, name, onNameChange, onAdd, onRestart, saving }) {
-	return <section className={styles.resultsScreen} aria-labelledby="results-title">
-		<p className={styles.resultsKicker}>DANCE COMPLETE</p>
-		<h2 id="results-title">YOUR SCORE</h2>
-		<div className={styles.roundScores}>
-			{[0, 1, 2].map((index) => <div key={index} className={styles.roundScore}><span>ROUND {index + 1}</span><strong>{roundScores[index] ?? 0}</strong></div>)}
-		</div>
-		<div className={styles.finalScore}><span>FINAL SCORE</span><strong>{finalScore}</strong></div>
-		<label className={styles.nameField} htmlFor="leaderboard-name">NAME
-			<input id="leaderboard-name" value={name} maxLength={20} onChange={(event) => onNameChange(event.target.value)} placeholder="ENTER NAME" />
-		</label>
-		<div className={styles.resultActions}>
-			<button type="button" className={styles.addScoreButton} disabled={saving || !name.trim()} onClick={onAdd}>{saving ? 'SAVING...' : 'ADD TO LEADERBOARD'}</button>
-			<button type="button" className={styles.restartButton} onClick={onRestart}>RESTART</button>
-		</div>
-	</section>
+export function GameResults({ profile, roundScores = [], finalScore = 0, save = { status: 'idle' }, onRetrySave, onLeaderboard, onRestart }) {
+	const fanfareRef = useRef(false)
+	useEffect(() => {
+		if (fanfareRef.current) return
+		fanfareRef.current = true
+		sounds.fanfare()
+	}, [])
+
+	return (
+		<section className={styles.results} aria-labelledby="results-title">
+			<div className={styles.resultsHeading}>
+				<p className={styles.resultsKicker}>Dance complete!</p>
+				<h2 id="results-title">{profile ? `Bravo, ${profile.name}!` : 'Bravo, superstar!'}</h2>
+			</div>
+
+			<div className={styles.scoreRow}>
+				{[0, 1, 2].map((index) => (
+					<div key={index} className={styles.roundTile} style={{ '--tilt': `${[-3, 2, -2][index]}deg` }}>
+						<StarShape className={styles.tileStar} />
+						<span>Round {index + 1}</span>
+						<strong>{roundScores[index] ?? 0}</strong>
+					</div>
+				))}
+				<div className={styles.totalBadge}>
+					<span>Total</span>
+					<strong>{finalScore}</strong>
+				</div>
+			</div>
+
+			<SaveStatus save={save} onRetry={onRetrySave} />
+
+			<div className={styles.resultActions}>
+				<button type="button" className="candy-btn candy-btn--sun" onClick={onLeaderboard}>See leaderboard</button>
+				<button type="button" className="candy-btn candy-btn--sky" onClick={onRestart}>Dance again</button>
+			</div>
+		</section>
+	)
 }
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000'
 const REFERENCE_VIDEO = '/reference-dance.mp4'
 
+/* round flow: watch the move DEMO_PLAYS times → 3-2-1 → record RECORD_SECONDS */
+const MOVE_SECONDS = 3
+const DEMO_PLAYS = 3
+const RECORD_SECONDS = 3
+const SEND_INTERVAL_MS = 160
+/* each round uses its own 3-second piece of the reference video: 0–3s, 3–6s, 6–9s */
+const moveStartFor = (round) => (round - 1) * MOVE_SECONDS
+
+function seekAndPlay(video, start, play) {
+	if (!video) return
+	const go = () => {
+		video.currentTime = start
+		if (play) video.play().catch(() => {})
+		else video.pause()
+	}
+	if (video.readyState >= 1) go()
+	else video.addEventListener('loadedmetadata', go, { once: true })
+}
+
+function phaseMessage(phase, demoPlay, round, error) {
+	if (error) return error
+	switch (phase) {
+		case 'demo': return `Watch the move! (${demoPlay} of ${DEMO_PLAYS})`
+		case 'countdown': return 'Get ready to copy!'
+		case 'record': return 'Your turn — copy the move!'
+		case 'roundDone': return round < TOTAL_ROUNDS ? 'Great job! Next move coming…' : 'Great job!'
+		case 'finishing': return 'Counting your stars…'
+		default: return 'Turning on the camera…'
+	}
+}
+
 export function PoseGame({ danceId = 'test_video', onRoundChange, onFinished }) {
-	const videoRef = useRef(null)
-	const referenceRef = useRef(null)
+	const rootRef = useRef(null)
+	const cameraRef = useRef(null)
+	const moveRef = useRef(null)
 	const canvasRef = useRef(null)
 	const streamRef = useRef(null)
 	const sessionRef = useRef(null)
-	const cameraStartedAtRef = useRef(null)
-	const roundDurationRef = useRef(null)
+	const frameLoopRef = useRef(null)
 	const roundRef = useRef(1)
+	const phaseRef = useRef('loading')
+	const phaseStartRef = useRef(0)
+	const playsRef = useRef(1)
+	const sendingRef = useRef(false)
+	const lastSentRef = useRef(0)
 	const finishingRef = useRef(false)
 	const onRoundChangeRef = useRef(onRoundChange)
 	const onFinishedRef = useRef(onFinished)
-	const sendingRef = useRef(false)
-	const frameLoopRef = useRef(null)
-	const lastSentRef = useRef(0)
-	const [score, setScore] = useState(null)
-	const [phase, setPhase] = useState('reference')
+	const [phase, setPhase] = useState('loading')
+	const [round, setRound] = useState(1)
+	const [demoPlay, setDemoPlay] = useState(1)
 	const [countdown, setCountdown] = useState(3)
-	const [message, setMessage] = useState('Watch the reference')
-	const phaseRef = useRef(phase)
+	const [score, setScore] = useState(null)
+	const [cameraOn, setCameraOn] = useState(false)
+	const [error, setError] = useState('')
+
 	useEffect(() => {
 		onRoundChangeRef.current = onRoundChange
 		onFinishedRef.current = onFinished
 	}, [onFinished, onRoundChange])
-	useEffect(() => { phaseRef.current = phase }, [phase])
+
+	const setProgress = (value) => rootRef.current?.style.setProperty('--progress', String(value))
+
+	/* every phase change goes through here so the move video always matches the phase */
+	const enterPhase = useCallback((next) => {
+		phaseRef.current = next
+		phaseStartRef.current = performance.now()
+		setPhase(next)
+		rootRef.current?.style.setProperty('--progress', '0')
+		const video = moveRef.current
+		const start = moveStartFor(roundRef.current)
+		if (next === 'demo') {
+			playsRef.current = 1
+			setDemoPlay(1)
+			seekAndPlay(video, start, true)
+		}
+		if (next === 'countdown') {
+			setCountdown(3)
+			seekAndPlay(video, start, false)
+		}
+		if (next === 'record') {
+			lastSentRef.current = 0
+			seekAndPlay(video, start, true)
+			sounds.go()
+		}
+		if (next === 'roundDone') sounds.cheer()
+		if (next === 'roundDone' || next === 'finishing' || next === 'error') video?.pause()
+	}, [])
+
+	/* a "tock" for each number of the 3-2-1 */
+	useEffect(() => {
+		if (phase === 'countdown') sounds.tick()
+	}, [phase, countdown])
 
 	useEffect(() => {
-		if (phase === 'camera' && videoRef.current && streamRef.current) videoRef.current.srcObject = streamRef.current
-	}, [phase])
+		if (cameraOn && cameraRef.current) cameraRef.current.srcObject = streamRef.current
+	}, [cameraOn])
 
 	useEffect(() => {
 		if (phase !== 'countdown') return undefined
 		const timeout = window.setTimeout(() => {
-			setCountdown((value) => {
-				if (value <= 1) {
-					cameraStartedAtRef.current = performance.now()
-					setPhase('camera')
-					setMessage('Your turn')
-					return 0
-				}
-				return value - 1
-			})
+			if (countdown <= 1) enterPhase('record')
+			else setCountdown((value) => value - 1)
 		}, 1000)
 		return () => window.clearTimeout(timeout)
-	}, [phase, countdown])
+	}, [phase, countdown, enterPhase])
+
+	useEffect(() => {
+		if (phase !== 'roundDone') return undefined
+		const timeout = window.setTimeout(() => {
+			roundRef.current += 1
+			setRound(roundRef.current)
+			onRoundChangeRef.current?.(roundRef.current)
+			enterPhase('demo')
+		}, 1600)
+		return () => window.clearTimeout(timeout)
+	}, [phase, enterPhase])
 
 	useEffect(() => {
 		let active = true
-		let stream
+
+		const finish = async () => {
+			if (finishingRef.current) return
+			finishingRef.current = true
+			enterPhase('finishing')
+			const sessionId = sessionRef.current
+			sessionRef.current = null
+			let result = { score: 0, round_scores: [] }
+			try {
+				const response = await fetch(`${API_URL}/api/sessions/${sessionId}/finish`, { method: 'POST' })
+				if (response.ok) result = await response.json()
+			} catch { /* keep the zero result */ }
+			if (active) onFinishedRef.current?.(result.score, result.round_scores || [])
+		}
+
+		const sendFrame = (time, elapsed) => {
+			const camera = cameraRef.current
+			const canvas = canvasRef.current
+			const sessionId = sessionRef.current
+			if (!sessionId || sendingRef.current || time - lastSentRef.current < SEND_INTERVAL_MS || !camera || camera.readyState < 2) return
+			canvas.width = camera.videoWidth || 640
+			canvas.height = camera.videoHeight || 480
+			canvas.getContext('2d').drawImage(camera, 0, 0, canvas.width, canvas.height)
+			lastSentRef.current = time
+			sendingRef.current = true
+			const roundNumber = roundRef.current
+			const referenceMs = Math.round(moveStartFor(roundNumber) * 1000 + elapsed)
+			canvas.toBlob(async (blob) => {
+				try {
+					const form = new FormData()
+					form.append('frame', blob, 'camera.jpg')
+					form.append('round_number', String(roundNumber))
+					form.append('reference_ms', String(referenceMs))
+					const response = await fetch(`${API_URL}/api/sessions/${sessionId}/frames`, { method: 'POST', body: form })
+					if (response.ok && active) setScore((await response.json()).average_score)
+				} catch { /* a dropped frame is fine */ } finally {
+					sendingRef.current = false
+				}
+			}, 'image/jpeg', 0.7)
+		}
+
+		const tick = (time) => {
+			if (!active) return
+			frameLoopRef.current = requestAnimationFrame(tick)
+			const current = phaseRef.current
+			const video = moveRef.current
+			const start = moveStartFor(roundRef.current)
+
+			if (current === 'demo' && video && video.readyState >= 1) {
+				const played = video.currentTime - start
+				setProgress(Math.min(1, Math.max(0, played / MOVE_SECONDS)))
+				if (played >= MOVE_SECONDS || video.ended) {
+					if (playsRef.current >= DEMO_PLAYS) {
+						enterPhase('countdown')
+					} else {
+						playsRef.current += 1
+						setDemoPlay(playsRef.current)
+						seekAndPlay(video, start, true)
+					}
+				}
+			}
+
+			if (current === 'record') {
+				const elapsed = Math.max(0, time - phaseStartRef.current)
+				setProgress(Math.min(1, elapsed / (RECORD_SECONDS * 1000)))
+				if (video && video.currentTime - start >= MOVE_SECONDS) video.pause()
+				if (elapsed >= RECORD_SECONDS * 1000) {
+					if (roundRef.current < TOTAL_ROUNDS) enterPhase('roundDone')
+					else finish()
+					return
+				}
+				sendFrame(time, elapsed)
+			}
+		}
 
 		const start = async () => {
 			try {
-				stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false })
-				if (!active) return
-				streamRef.current = stream
-				const response = await fetch(`${API_URL}/api/sessions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dance_id: danceId }) })
-				if (!response.ok) throw new Error('Could not start scoring session')
-				const session = await response.json()
-				sessionRef.current = session.session_id
-				roundDurationRef.current = (session.frames / session.fps) * 1000
-				onRoundChangeRef.current?.(1)
-				const sendFrame = async (time) => {
-					if (!active) return
-					frameLoopRef.current = requestAnimationFrame(sendFrame)
-					if (phaseRef.current !== 'camera' || !cameraStartedAtRef.current) return
-					const elapsed = time - cameraStartedAtRef.current
-					if (elapsed >= roundDurationRef.current && !sendingRef.current) {
-						if (roundRef.current < 3) {
-							roundRef.current += 1
-							onRoundChangeRef.current?.(roundRef.current)
-							cameraStartedAtRef.current = null
-							setPhase('reference')
-							setMessage('Watch the reference')
-							if (referenceRef.current) {
-								referenceRef.current.currentTime = 0
-								referenceRef.current.play().catch(() => {})
-							}
-							return
-						}
-					}
-					if (elapsed >= roundDurationRef.current && roundRef.current === 3 && !finishingRef.current) {
-						finishingRef.current = true
-						const finishedSessionId = sessionRef.current
-						sessionRef.current = null
-						const finished = await fetch(`${API_URL}/api/sessions/${finishedSessionId}/finish`, { method: 'POST' })
-						const result = finished.ok ? await finished.json() : { score: 0 }
-						if (active) onFinishedRef.current?.(result.score, result.round_scores || [])
-						return
-					}
-					if (!sessionRef.current || sendingRef.current || time - lastSentRef.current < 160 || videoRef.current.readyState < 2) return
-					const video = videoRef.current
-					const canvas = canvasRef.current
-					canvas.width = video.videoWidth || 640
-					canvas.height = video.videoHeight || 480
-					canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height)
-					lastSentRef.current = time
-					sendingRef.current = true
-					canvas.toBlob(async (blob) => {
-						try {
-							const form = new FormData()
-							form.append('frame', blob, 'camera.jpg')
-							form.append('round_number', String(roundRef.current))
-							const result = await fetch(`${API_URL}/api/sessions/${sessionRef.current}/frames`, { method: 'POST', body: form })
-							if (result.ok && active) setScore((await result.json()).average_score)
-						} finally {
-							sendingRef.current = false
-						}
-					}, 'image/jpeg', 0.7)
+				const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false })
+				if (!active) {
+					stream.getTracks().forEach((track) => track.stop())
+					return
 				}
-				frameLoopRef.current = requestAnimationFrame(sendFrame)
-			} catch (error) {
-				if (active) setMessage(error.message || 'Camera or backend unavailable')
+				streamRef.current = stream
+				setCameraOn(true)
+			} catch {
+				if (active) {
+					setError('Oops! We can’t turn on the camera. Ask a grown-up to allow it.')
+					enterPhase('error')
+				}
+				return
+			}
+			try {
+				const response = await fetch(`${API_URL}/api/sessions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dance_id: danceId }) })
+				if (!response.ok) throw new Error('session')
+				const session = await response.json()
+				if (!active) return
+				sessionRef.current = session.session_id
+				onRoundChangeRef.current?.(1)
+				enterPhase('demo')
+				frameLoopRef.current = requestAnimationFrame(tick)
+			} catch {
+				if (active) {
+					setError('Oops! The game server isn’t answering. Is the backend running?')
+					enterPhase('error')
+				}
 			}
 		}
 
@@ -339,19 +391,61 @@ export function PoseGame({ danceId = 'test_video', onRoundChange, onFinished }) 
 			streamRef.current?.getTracks().forEach((track) => track.stop())
 			if (sessionRef.current) fetch(`${API_URL}/api/sessions/${sessionRef.current}/finish`, { method: 'POST' }).catch(() => {})
 		}
-	}, [danceId])
+	}, [danceId, enterPhase])
 
-	const startCameraRound = () => {
-		setCountdown(3)
-		setPhase('countdown')
-		setMessage('Get ready')
-	}
+	const recording = phase === 'record'
 
-	return <div className={styles.poseGame}>
-		{phase === 'reference' && <video ref={referenceRef} className={styles.referenceFeed} src={REFERENCE_VIDEO} autoPlay muted playsInline onEnded={startCameraRound} aria-label="Reference dance video" />}
-		{phase === 'countdown' && <div className={styles.countdown} role="status" aria-live="assertive"><span>GET READY</span><strong>{countdown}</strong></div>}
-		{phase === 'camera' && <video ref={videoRef} className={styles.cameraFeed} autoPlay muted playsInline aria-label="Your camera feed" />}
-		<canvas ref={canvasRef} className={styles.captureCanvas} aria-hidden="true" />
-		<div className={styles.poseHud}><span>{message}</span><strong>{score === null ? '--' : `${score}%`}</strong></div>
-	</div>
+	return (
+		<div ref={rootRef} className={`${styles.poseGame} ${styles[`phase_${phase}`] || ''}`}>
+			<section className={`${styles.panel} ${styles.movePanel}`} aria-label="Dance move to copy">
+				<span className={styles.panelTag}><Sparkle className={styles.tagSparkle} color="var(--sun)" />Copy this move</span>
+				<video ref={moveRef} className={styles.moveFeed} src={REFERENCE_VIDEO} muted playsInline preload="auto" aria-label="Dance move video" />
+				{phase === 'demo' && (
+					<div className={styles.playDots} role="img" aria-label={`Watching ${demoPlay} of ${DEMO_PLAYS}`}>
+						{Array.from({ length: DEMO_PLAYS }, (_, index) => {
+							const number = index + 1
+							return <span key={number} className={number < demoPlay ? styles.dotDone : number === demoPlay ? styles.dotNow : ''}>{number}</span>
+						})}
+					</div>
+				)}
+				{(phase === 'demo' || recording) && <span className={styles.progressTrack} aria-hidden="true"><span className={styles.progressFill} /></span>}
+			</section>
+
+			<span className={styles.copyArrow} aria-hidden="true">
+				<svg viewBox="0 0 40 40"><path d="M8 20h20m-8-9 9 9-9 9" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+			</span>
+
+			<section className={`${styles.panel} ${styles.cameraPanel} ${recording ? styles.isRecording : ''}`} aria-label="Your camera">
+				<span className={`${styles.panelTag} ${styles.youTag}`}>{recording ? <><span className={styles.recDot} />Recording</> : 'You'}</span>
+				<video ref={cameraRef} className={styles.cameraFeed} autoPlay muted playsInline aria-label="Your camera feed" />
+				{!cameraOn && (
+					<div className={styles.cameraWaiting}>
+						<Critter kind="bear" className={styles.waitingCritter} still />
+						<p>{error || 'Turning on your camera…'}</p>
+					</div>
+				)}
+				{phase === 'countdown' && (
+					<div className={styles.countdownOverlay} role="status" aria-live="assertive">
+						<span className={styles.countdownLabel}>Get ready!</span>
+						<strong key={countdown} className={styles.countdownBubble}>{countdown}</strong>
+						<span className={styles.countdownHint}>Step back so your whole body fits</span>
+					</div>
+				)}
+				{phase === 'roundDone' && (
+					<div className={styles.cheer} role="status">
+						<StarShape className={styles.cheerStar} />
+						<strong>Great job!</strong>
+					</div>
+				)}
+				{recording && <span className={styles.progressTrack} aria-hidden="true"><span className={`${styles.progressFill} ${styles.recordFill}`} /></span>}
+				<div className={styles.scoreMedal} aria-label={score === null ? 'No score yet' : `Match ${score} percent`}>
+					<strong>{score === null ? '–' : `${score}%`}</strong>
+					<span>match</span>
+				</div>
+			</section>
+
+			<p className={styles.speech} aria-live="polite">{phaseMessage(phase, demoPlay, round, error)}</p>
+			<canvas ref={canvasRef} className={styles.captureCanvas} aria-hidden="true" />
+		</div>
+	)
 }

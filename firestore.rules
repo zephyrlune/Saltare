@@ -1,0 +1,53 @@
+rules_version = '2';
+
+// Saltare leaderboard rules.
+// Paste into Firebase console → Firestore Database → Rules, or deploy with
+// `firebase deploy --only firestore:rules`.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isScore(value) {
+      return value is int && value >= 0 && value <= 100;
+    }
+
+    function validPlayer() {
+      let player = request.resource.data;
+      return player.keys().hasOnly(['owner', 'name', 'avatar', 'bestScore', 'lastScore', 'plays', 'createdAt', 'updatedAt'])
+        && player.name is string && player.name.size() >= 1 && player.name.size() <= 20
+        && player.avatar in ['bunny', 'kitty', 'bear']
+        && isScore(player.bestScore)
+        && isScore(player.lastScore)
+        && player.bestScore >= player.lastScore
+        && player.updatedAt == request.time;
+    }
+
+    // One document per dancer profile; only the device that created it may write it.
+    match /players/{playerId} {
+      allow read: if true;
+
+      allow create: if signedIn() && validPlayer()
+        && request.resource.data.owner == request.auth.uid
+        && request.resource.data.plays == 1
+        && request.resource.data.createdAt == request.time;
+
+      allow update: if signedIn() && validPlayer()
+        && resource.data.owner == request.auth.uid
+        && request.resource.data.owner == resource.data.owner
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.bestScore >= resource.data.bestScore
+        && request.resource.data.plays == resource.data.plays + 1;
+
+      allow delete: if false;
+    }
+
+    // The old one-row-per-play collection: keep it readable, stop new writes.
+    match /scores/{document=**} {
+      allow read: if true;
+      allow write: if false;
+    }
+  }
+}

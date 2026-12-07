@@ -1,4 +1,5 @@
 import { initializeApp } from "firebase/app";
+import { getAuth, signInAnonymously } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 
 const app = initializeApp({
@@ -11,3 +12,20 @@ const app = initializeApp({
 });
 
 export const db = getFirestore(app);
+export const auth = getAuth(app);
+
+/*
+ * Invisible sign-in: every device gets its own anonymous Firebase user (no email,
+ * no password). Firebase keeps it across visits, and the Firestore rules use its
+ * uid so a device can only write its own dancers' scores.
+ */
+let signingIn = null;
+
+export async function ensureSignedIn() {
+  await auth.authStateReady();
+  if (auth.currentUser) return auth.currentUser;
+  signingIn ??= signInAnonymously(auth)
+    .then((credential) => credential.user)
+    .finally(() => { signingIn = null; });
+  return signingIn;
+}

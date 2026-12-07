@@ -8,7 +8,7 @@ A camera-based dance game. A dance video plays on screen, and the player copies 
 2. During the game, the reference skeleton is drawn on screen so the player knows which pose to copy.
 3. The player's webcam feed is processed with the same pose model.
 4. The player's joints are compared with the reference joints frame by frame, and the similarity becomes the round score.
-5. After round 3, the player enters a name and the total score is saved to the leaderboard.
+5. After round 3, the total score is saved automatically to the current dancer's leaderboard entry, which keeps only their best score.
 
 ## Tech Stack
 
@@ -19,7 +19,7 @@ A camera-based dance game. A dance video plays on screen, and the player copies 
 | Data | Own video dataset of simple children's dance movements |
 | Backend | Python, FastAPI, Uvicorn |
 | Video and image processing | OpenCV, NumPy |
-| Leaderboard | Firebase Firestore |
+| Leaderboard | Firebase Firestore, Firebase Anonymous Auth |
 
 ## Pose Extraction
 
@@ -44,6 +44,14 @@ JOINTS = {
 The final output is an array of shape `(frames, 15, 3)` plus a matching list of timestamps in milliseconds.
 
 
+## Dancer Profiles & Leaderboard
+
+There are no accounts or passwords, since the players are children. Instead:
+
+- Before the first dance, the player makes a **dancer profile**: a name and a buddy (bunny, kitty or bear). Profiles are stored in the browser, and several kids can have profiles on one device ("Who's dancing?").
+- Each device signs in to Firebase **anonymously** (invisible, no personal data).
+- Firestore keeps one document per dancer in `players/{dancerId}` with their best score. The rules in [`firestore.rules`](firestore.rules) only let the device that created a dancer update it, only allow scores from 0 to 100, and never let a best score go down.
+
 ## Getting Started
 
 ###  Backend
@@ -67,6 +75,8 @@ VITE_FIREBASE_STORAGE_BUCKET=
 VITE_FIREBASE_MESSAGING_SENDER_ID=
 VITE_FIREBASE_APP_ID=
 ```
+
+In the Firebase console, enable **Authentication → Sign-in method → Anonymous**, and publish the rules from `firestore.rules` (**Firestore Database → Rules**).
 
 Then run:
 

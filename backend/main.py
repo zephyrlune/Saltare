@@ -152,12 +152,21 @@ def start_session(request: StartSessionRequest) -> dict[str, object]:
 
 
 @app.post("/api/sessions/{session_id}/frames")
-def score_frame(session_id: str, frame: UploadFile = File(...), round_number: int = Form(1)) -> dict[str, object]:
+def score_frame(
+    session_id: str,
+    frame: UploadFile = File(...),
+    round_number: int = Form(1),
+    reference_ms: float | None = Form(None),
+) -> dict[str, object]:
     session = sessions.get(session_id)
     if session is None:
         raise HTTPException(status_code=404, detail="Unknown or expired session")
     pose = session.extract_pose(frame.file.read())
-    reference_index = session.frame_count % len(session.poses)
+    if reference_ms is not None:
+        # match the camera frame to the same moment in the reference video
+        reference_index = int(np.clip(round(reference_ms / 1000.0 * session.fps), 0, len(session.poses) - 1))
+    else:
+        reference_index = session.frame_count % len(session.poses)
     round_index = min(max(round_number - 1, 0), 2)
     score, visible_joints = pose_score(pose, session.poses[reference_index])
     session.frame_count += 1

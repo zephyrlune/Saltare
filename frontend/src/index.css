@@ -1,18 +1,102 @@
-@import url('https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;600;700&family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Cherry+Bomb+One&family=Fredoka:wght@400;500;600;700&display=swap');
 
 :root {
-  font: 16px/145% monospace;
+  /* palette — sunny meadow (blue sky, leaf, grass, lime, orange) */
+  --ink: #1f3a5f;
+  --ink-deep: #17304f;
+  --sky: #1e6fe0;
+  --sky-deep: #1452b8;
+  --sky-light: #cfe4fa;
+  --leaf: #3e8a5e;
+  --leaf-dark: #2c6b45;
+  --grass: #8fcb4f;
+  --lime: #c8df3f;
+  --orange: #f26b1d;
+  --orange-dark: #c4500f;
+  --peach: #ffb98a;
+  --sun: #ffd43b;
+  --cream: #fffbf1;
+  --paper: #fbf6ea;
+
+  --font-display: 'Cherry Bomb One', 'Fredoka', system-ui, sans-serif;
+  --font-body: 'Fredoka', system-ui, sans-serif;
+
+  font: 500 16px/1.45 var(--font-body);
+  color: var(--ink);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: none;
+  -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 body {
   margin: 0;
   min-width: 320px;
+  background: var(--sky);
 }
 
 #root {
   min-height: 100svh;
 }
+
+/* ——— candy sticker buttons, shared by every screen ——— */
+.candy-btn {
+  --btn-bg: var(--cream);
+  --btn-fg: var(--ink);
+  --btn-edge: var(--ink);
+  --btn-drop: var(--leaf-dark);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 12px 28px 13px;
+  border: 3px solid var(--btn-edge);
+  border-radius: 999px;
+  background: var(--btn-bg);
+  color: var(--btn-fg);
+  font: 600 clamp(16px, 1.5vw, 20px)/1 var(--font-body);
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  box-shadow: 0 6px 0 var(--btn-drop), inset 0 -5px 0 rgba(31, 58, 95, 0.14), inset 0 3px 0 rgba(255, 255, 255, 0.55);
+  transition: transform 160ms cubic-bezier(.3, 1.6, .5, 1), box-shadow 160ms ease, filter 160ms ease;
+}
+
+.candy-btn::after {
+  /* little glossy highlight */
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 18px;
+  width: 16px;
+  height: 6px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.7);
+  transform: rotate(-12deg);
+  pointer-events: none;
+}
+
+.candy-btn:hover { transform: translateY(-3px) rotate(-1.5deg); filter: brightness(1.04); }
+.candy-btn:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--btn-drop), inset 0 -3px 0 rgba(31, 58, 95, 0.14); }
+.candy-btn:focus-visible { outline: 4px solid var(--sun); outline-offset: 5px; }
+.candy-btn:disabled { cursor: wait; opacity: 0.65; transform: none; }
+
+.candy-btn--primary { --btn-bg: var(--orange); --btn-fg: var(--cream); --btn-drop: var(--orange-dark); }
+.candy-btn--sun { --btn-bg: var(--sun); --btn-fg: var(--ink); --btn-drop: #c99a12; }
+.candy-btn--sky { --btn-bg: var(--sky); --btn-fg: var(--cream); --btn-drop: var(--sky-deep); }
+.candy-btn--small { min-height: 42px; padding: 8px 18px 9px; font-size: 15px; }
+.candy-btn--small::after { top: 5px; left: 12px; width: 11px; height: 4px; }
+
+.btn-icon { width: 1.15em; height: 1.15em; flex: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .candy-btn { transition: none; }
+  .candy-btn:hover { transform: none; }
+}
+
+/* round speaker button */
+.sound-toggle { width: 46px; min-width: 46px; min-height: 46px; padding: 0; }
+.sound-toggle::after { left: 10px; }
+.sound-toggle .btn-icon { width: 22px; height: 22px; }
+.sound-toggle.is-muted { --btn-bg: #e6e9ef; --btn-fg: #6b7a90; }
