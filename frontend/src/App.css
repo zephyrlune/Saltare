@@ -54,34 +54,17 @@
   color: var(--cream);
   font: 600 clamp(14px, 1.5vw, 19px)/1 var(--font-body);
   letter-spacing: 0.08em;
-  box-shadow: inset 0 -4px 0 rgba(31, 58, 95, 0.2);
+  box-shadow: inset 0 -4px 0 rgba(107, 52, 18, 0.2);
 }
 
 .title-word {
-  position: relative;
-  margin: 0;
-  color: var(--cream);
-  font: 400 clamp(84px, 15vw, 196px)/0.95 var(--font-display);
+  --logo-stroke: clamp(8px, 1.1vw, 14px);
+  --logo-depth: 7px;
+  font-size: clamp(84px, 15vw, 196px);
+  line-height: 0.95;
   letter-spacing: 0.01em;
-  -webkit-text-stroke: clamp(8px, 1.1vw, 14px) var(--ink);
-  paint-order: stroke fill;
-  text-shadow: 0 7px 0 var(--ink), 0 14px 0 var(--orange), 0 20px 30px rgba(23, 48, 79, 0.35);
-  transform: rotate(-4deg);
+  filter: drop-shadow(0 20px 22px rgba(23, 48, 79, 0.3));
   animation: title-bob 4s ease-in-out infinite;
-}
-
-/* soft candy gradient painted over the cream fill */
-.title-word::after {
-  content: attr(data-text);
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, #ffffff 0%, #fffbe0 40%, #ffe27a 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  -webkit-text-stroke: 0;
-  text-shadow: none;
-  pointer-events: none;
 }
 
 .title-tagline {
@@ -131,7 +114,7 @@
   margin: clamp(16px, 2.6vh, 28px) 0 0;
   padding: 6px 8px 6px 16px;
   border-radius: 999px;
-  background: rgba(31, 58, 95, 0.78);
+  background: rgba(107, 52, 18, 0.78);
   color: var(--cream);
   font: 500 14px/1 var(--font-body);
   letter-spacing: 0.04em;
@@ -159,8 +142,9 @@
   transform: translateX(-50%);
 }
 
-.dancer { width: clamp(64px, 8vw, 112px); }
-.dancer-lead { width: clamp(78px, 10vw, 136px); }
+/* sized by height too, so the dancers never climb into the keyboard hint on wide, short screens */
+.dancer { width: clamp(56px, min(8vw, 10.5vh), 112px); }
+.dancer-lead { width: clamp(66px, min(10vw, 13vh), 136px); }
 
 @keyframes card-in { from { opacity: 0; transform: translate(-50%, -42%) scale(0.85); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
 @keyframes card-out { to { opacity: 0; transform: translate(-50%, -50%) scale(1.15); } }

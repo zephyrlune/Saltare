@@ -30,14 +30,18 @@
 
 /* critters */
 .critter { display: block; overflow: visible; }
-.critterBody { animation: hop 0.9s cubic-bezier(.45, 0, .55, 1) infinite; animation-delay: var(--delay); transform-box: fill-box; transform-origin: 50% 100%; }
-.critterShadow { animation: shadow 0.9s cubic-bezier(.45, 0, .55, 1) infinite; animation-delay: var(--delay); transform-box: fill-box; transform-origin: center; }
-.armLeft { animation: wave-left 0.9s ease-in-out infinite; animation-delay: var(--delay); transform-box: fill-box; transform-origin: 100% 100%; }
-.armRight { animation: wave-right 0.9s ease-in-out infinite; animation-delay: var(--delay); transform-box: fill-box; transform-origin: 0% 100%; }
+.critterBody { animation: hop 1.2s ease-in-out infinite; animation-delay: var(--delay); transform-box: fill-box; transform-origin: 50% 100%; }
+.critterShadow { animation: shadow 1.2s ease-in-out infinite; animation-delay: var(--delay); transform-box: fill-box; transform-origin: center; }
+/* the head trails the body a little (follow-through) instead of bopping on its own */
+.critterHead { transform-box: view-box; animation-duration: 1.2s; animation-timing-function: ease-in-out; animation-iteration-count: infinite; animation-delay: calc(var(--delay) - 1.05s); }
+.bopA { animation-name: bop-a; }
+.bopB { animation-name: bop-b; }
 .still .critterBody { animation: breathe 3s ease-in-out infinite; }
-.still .critterShadow,
-.still .armLeft,
-.still .armRight { animation: none; }
+.still .critterHead { animation: nod 3s ease-in-out infinite; animation-delay: var(--delay); }
+.still .critterShadow { animation: none; }
+
+.face { display: block; overflow: visible; }
+.faceTilt { animation: face-tilt 3.2s ease-in-out infinite; transform-box: view-box; transform-origin: 50px 80px; }
 
 @keyframes twinkle { 0%, 100% { opacity: 0.35; transform: scale(0.75); } 50% { opacity: 1; transform: scale(1.1); } }
 @keyframes pulse { 0%, 100% { transform: scale(1) rotate(0deg); } 50% { transform: scale(1.06) rotate(4deg); } }
@@ -45,16 +49,26 @@
 @keyframes drift { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(40px); } }
 @keyframes beams { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
 @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-18px); } }
+/* a relaxed groove: dip a little on the beat, rise, and lean gently side to side */
 @keyframes hop {
-  0%, 100% { transform: translateY(0) rotate(-5deg) scale(1.03, 0.97); }
-  50% { transform: translateY(-16px) rotate(5deg) scale(0.98, 1.03); }
+  0%, 100% { transform: translateY(0) rotate(-2deg) scale(1.015, 0.985); }
+  50% { transform: translateY(-6px) rotate(2deg) scale(1, 1.008); }
 }
-@keyframes shadow { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.7); opacity: 0.6; } }
-@keyframes wave-left { 0%, 100% { transform: rotate(18deg); } 50% { transform: rotate(-22deg); } }
-@keyframes wave-right { 0%, 100% { transform: rotate(22deg); } 50% { transform: rotate(-18deg); } }
+@keyframes shadow { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.88); opacity: 0.8; } }
+/* the head lags the body's lean slightly, like it has a bit of weight */
+@keyframes bop-a {
+  0%, 100% { transform: rotate(-1.5deg); }
+  50% { transform: rotate(2deg); }
+}
+@keyframes bop-b {
+  0%, 100% { transform: rotate(-1deg); }
+  50% { transform: rotate(1.2deg); }
+}
+@keyframes face-tilt { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+@keyframes nod { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-3deg); } }
 @keyframes breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.02, 0.98); } }
 
 @media (prefers-reduced-motion: reduce) {
   .twinkle, .pulse, .sway, .float, .drift, .beams,
-  .critterBody, .critterShadow, .armLeft, .armRight { animation: none; }
+  .critterBody, .critterShadow, .critterHead, .faceTilt { animation: none; }
 }

@@ -1,3 +1,7 @@
+import { useId } from 'react'
+import bunnySprite from './assets/critters/bunny.png'
+import kittySprite from './assets/critters/kitty.png'
+import frogSprite from './assets/critters/frog.png'
 import styles from './scenery.module.css'
 
 /* ——— tiny deterministic random so the starfield never jumps between renders ——— */
@@ -203,72 +207,73 @@ export function StoryBackdrop({ road = true, className = '' }) {
 	)
 }
 
-/* ——— the dancing critter friends ——— */
+/* ——— the dancing critter friends ———
+ * Each buddy is a cut-out sprite split at the neck into two layers, so the
+ * whole body hops and squashes while the head bops on its own beat.
+ * Ids stay bunny / kitty / bear so saved profiles and leaderboard rows keep working
+ * ("bear" is now the crowned froggy). */
 const CRITTERS = {
-	bunny: { body: '#fff3ea', belly: '#ffffff', dark: '#ffc9a6' },
-	kitty: { body: '#f7913d', belly: '#ffe1c2', dark: '#e06a1c' },
-	bear: { body: '#9fd45a', belly: '#eef8d4', dark: '#6fae3a' },
+	bunny: { src: bunnySprite, neck: 0.5, bop: 'bopA' },
+	kitty: { src: kittySprite, neck: 0.57, bop: 'bopB' },
+	bear: { src: frogSprite, neck: 0.51, bop: 'bopA' },
 }
-
-function Ears({ kind, palette }) {
-	const outline = { stroke: 'var(--ink)', strokeWidth: 4, strokeLinejoin: 'round' }
-	if (kind === 'bunny') return <>
-		<ellipse cx="42" cy="34" rx="10" ry="27" transform="rotate(-14 42 34)" fill={palette.body} {...outline} />
-		<ellipse cx="78" cy="34" rx="10" ry="27" transform="rotate(14 78 34)" fill={palette.body} {...outline} />
-		<ellipse cx="42" cy="36" rx="4.5" ry="18" transform="rotate(-14 42 36)" fill="var(--peach)" />
-		<ellipse cx="78" cy="36" rx="4.5" ry="18" transform="rotate(14 78 36)" fill="var(--peach)" />
-	</>
-	if (kind === 'kitty') return <>
-		<path d="M30 66 L34 30 L58 52Z" fill={palette.body} {...outline} />
-		<path d="M90 66 L86 30 L62 52Z" fill={palette.body} {...outline} />
-		<path d="M36 56 L38 40 L48 50Z" fill="var(--orange)" opacity="0.6" />
-		<path d="M84 56 L82 40 L72 50Z" fill="var(--orange)" opacity="0.6" />
-	</>
-	return <>
-		<circle cx="36" cy="54" r="13" fill={palette.body} {...outline} />
-		<circle cx="84" cy="54" r="13" fill={palette.body} {...outline} />
-		<circle cx="36" cy="54" r="6" fill={palette.dark} />
-		<circle cx="84" cy="54" r="6" fill={palette.dark} />
-	</>
-}
-
-function Accessory({ kind }) {
-	if (kind === 'bunny') return <g transform="translate(60 54)">
-		<path d="M0 0 L-16 -9 L-16 9Z M0 0 L16 -9 L16 9Z" fill="var(--orange)" stroke="var(--ink)" strokeWidth="3" strokeLinejoin="round" />
-		<circle r="4.5" fill="var(--orange)" stroke="var(--ink)" strokeWidth="3" />
-	</g>
-	if (kind === 'bear') return <path d="M44 50 L46 30 L54 40 L60 26 L66 40 L74 30 L76 50Z" fill="var(--sun)" stroke="var(--ink)" strokeWidth="3.5" strokeLinejoin="round" />
-	return <path d={sparklePath(60, 22, 11, 0.16)} fill="var(--sun)" stroke="var(--ink)" strokeWidth="2.5" />
-}
+/* sprite box inside the 120×150 viewBox: feet sit on the shadow at y=142 */
+const SPRITE_TOP = -6
+const SPRITE_HEIGHT = 148
+const BLEND = 4
 
 export function Critter({ kind = 'bunny', className = '', delay = 0, still = false }) {
-	const palette = CRITTERS[kind]
-	const line = { stroke: 'var(--ink)', strokeWidth: 4, strokeLinecap: 'round', strokeLinejoin: 'round' }
+	const critter = CRITTERS[kind] || CRITTERS.bunny
+	const id = useId().replace(/:/g, '')
+	const neckY = SPRITE_TOP + SPRITE_HEIGHT * critter.neck
+	const sprite = <image href={critter.src} x="0" y={SPRITE_TOP} width="120" height={SPRITE_HEIGHT} preserveAspectRatio="xMidYMax meet" />
 	return (
 		<svg className={`${styles.critter} ${still ? styles.still : ''} ${className}`} viewBox="0 0 120 150" style={{ '--delay': `${delay}s` }} aria-hidden="true">
-			<ellipse className={styles.critterShadow} cx="60" cy="142" rx="32" ry="6" fill="rgba(31,58,95,.22)" />
+			<defs>
+				<clipPath id={`${id}-torso`}><rect x="-40" y={neckY - BLEND} width="200" height="200" /></clipPath>
+				{/* the head fades out over the torso instead of ending in a hard seam */}
+				<linearGradient id={`${id}-fade`} gradientUnits="userSpaceOnUse" x1="0" y1={neckY - BLEND} x2="0" y2={neckY + BLEND}>
+					<stop offset="0" stopColor="#fff" />
+					<stop offset="1" stopColor="#000" />
+				</linearGradient>
+				<mask id={`${id}-head`} maskUnits="userSpaceOnUse" x="-40" y="-80" width="200" height="300">
+					<rect x="-40" y="-80" width="200" height="300" fill={`url(#${id}-fade)`} />
+				</mask>
+			</defs>
+			<ellipse className={styles.critterShadow} cx="60" cy="142" rx="30" ry="6" fill="rgba(31,58,95,.22)" />
 			<g className={styles.critterBody}>
-				<ellipse cx="44" cy="128" rx="12" ry="8" fill={palette.dark} {...line} />
-				<ellipse cx="76" cy="128" rx="12" ry="8" fill={palette.dark} {...line} />
-				<g className={styles.armLeft}>
-					<path d="M30 92 Q12 76 14 54" fill="none" stroke="var(--ink)" strokeWidth="15" strokeLinecap="round" />
-					<path d="M30 92 Q12 76 14 54" fill="none" stroke={palette.body} strokeWidth="8" strokeLinecap="round" />
+				<g clipPath={`url(#${id}-torso)`}>{sprite}</g>
+				<g className={`${styles.critterHead} ${styles[critter.bop]}`} style={{ transformOrigin: `60px ${neckY}px` }}>
+					<g mask={`url(#${id}-head)`}>{sprite}</g>
 				</g>
-				<g className={styles.armRight}>
-					<path d="M90 92 Q108 76 106 54" fill="none" stroke="var(--ink)" strokeWidth="15" strokeLinecap="round" />
-					<path d="M90 92 Q108 76 106 54" fill="none" stroke={palette.body} strokeWidth="8" strokeLinecap="round" />
-				</g>
-				<Ears kind={kind} palette={palette} />
-				<path d="M60 52 C 96 52, 98 84, 96 100 C 94 126, 78 132, 60 132 C 42 132, 26 126, 24 100 C 22 84, 24 52, 60 52Z" fill={palette.body} {...line} />
-				<ellipse cx="60" cy="108" rx="21" ry="18" fill={palette.belly} />
-				<ellipse cx="44" cy="74" rx="9" ry="4" fill="#fff" opacity="0.5" transform="rotate(-20 44 74)" />
-				<path d="M44 86 q5 -7 10 0" fill="none" {...line} strokeWidth="3.5" />
-				<path d="M66 86 q5 -7 10 0" fill="none" {...line} strokeWidth="3.5" />
-				<path d="M55 94 q5 6 10 0" fill="none" {...line} strokeWidth="3" />
-				<ellipse cx="40" cy="95" rx="6" ry="3.6" fill="var(--orange)" opacity="0.45" />
-				<ellipse cx="80" cy="95" rx="6" ry="3.6" fill="var(--orange)" opacity="0.45" />
-				<Accessory kind={kind} />
 			</g>
+		</svg>
+	)
+}
+
+/* round head-only avatar for small spots (leaderboard rows, the "Hi!" chip).
+ * face = where the head sits in the sprite: center x/y and the crop size, in sprite pixels */
+const FACES = {
+	bunny: { width: 198, height: 360, cx: 86, cy: 118, size: 158, tint: '#ffe3ec' },
+	kitty: { width: 199, height: 360, cx: 100, cy: 132, size: 148, tint: '#e6e3f3' },
+	bear: { width: 219, height: 360, cx: 114, cy: 106, size: 160, tint: '#e6f4d2' },
+}
+
+export function CritterFace({ kind = 'bunny', className = '' }) {
+	const face = FACES[kind] ? kind : 'bunny'
+	const { width, height, cx, cy, size, tint } = FACES[face]
+	const id = useId().replace(/:/g, '')
+	const scale = 100 / size
+	return (
+		<svg className={`${styles.face} ${className}`} viewBox="-3 -3 106 106" aria-hidden="true">
+			<defs><clipPath id={`${id}-face`}><circle cx="50" cy="50" r="48" /></clipPath></defs>
+			<circle cx="50" cy="50" r="48" fill={tint} />
+			<g clipPath={`url(#${id}-face)`}>
+				<g className={styles.faceTilt}>
+					<image href={CRITTERS[face].src} x={-(cx - size / 2) * scale} y={-(cy - size / 2) * scale} width={width * scale} height={height * scale} preserveAspectRatio="none" />
+				</g>
+			</g>
+			<circle cx="50" cy="50" r="48" fill="none" stroke="var(--ink)" strokeWidth="5" />
 		</svg>
 	)
 }

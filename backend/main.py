@@ -23,7 +23,8 @@ JOINT_INDICES = [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 31, 32]
 app = FastAPI(title="Saltare Pose API")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    # any local dev/preview port (Vite moves to 5174, 5175… when 5173 is busy)
+    allow_origin_regex=r"http://(localhost|127\.0\.0\.1|\[::1\]):\d+",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

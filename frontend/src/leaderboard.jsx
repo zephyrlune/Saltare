@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getPlayerStanding, getTopScores } from './scores.js'
-import { Critter, Sparkle, StarShape, StoryBackdrop } from './scenery.jsx'
+import { Critter, CritterFace, Sparkle, StarShape, StoryBackdrop } from './scenery.jsx'
 import styles from './leaderboard.module.css'
 import { SoundToggle } from './SoundToggle.jsx'
 
@@ -23,7 +23,8 @@ function useLeaderboard(currentId) {
 				setStanding(own)
 				setStatus(scores.length ? 'ready' : 'empty')
 			})
-			.catch(() => {
+			.catch((error) => {
+				console.error('[Saltare] Could not load leaderboard:', error.code || '', error.message)
 				if (active) setStatus('error')
 			})
 
@@ -73,7 +74,7 @@ function LeaderboardList({ entries, standing, currentId }) {
 							{podium ? <><Medal rank={rank} /><span className={styles.visuallyHidden}>Rank {rank}</span></> : <span className={styles.rankNumber}>{rank}</span>}
 						</span>
 						<span className={styles.name}>
-							<Critter kind={entry.avatar || 'bunny'} className={styles.rowCritter} still />
+							<CritterFace kind={entry.avatar || 'bunny'} className={styles.rowCritter} />
 							<span className={styles.nameText}>{entry.name}</span>
 							{isPlayer && <span className={styles.youTag}>you!</span>}
 						</span>

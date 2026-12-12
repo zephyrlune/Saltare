@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Critter } from './scenery.jsx'
+import { Critter, CritterFace } from './scenery.jsx'
 import { AVATARS } from './profiles.js'
 import styles from './dancers.module.css'
 
@@ -99,7 +99,7 @@ export function DancerPicker({ profiles, currentId, onChoose, onCreate, onClose 
 export function DancerChip({ profile, onClick }) {
 	return (
 		<button type="button" className={styles.chip} onClick={onClick} aria-label={`Dancing as ${profile.name}. Change dancer`}>
-			<Critter kind={profile.avatar} className={styles.chipCritter} still />
+			<CritterFace kind={profile.avatar} className={styles.chipCritter} />
 			<span className={styles.chipText}>Hi, <strong>{profile.name}</strong>!</span>
 			<span className={styles.chipChange}>change</span>
 		</button>

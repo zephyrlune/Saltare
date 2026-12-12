@@ -28,13 +28,10 @@
 .topRight { justify-self: end; display: flex; align-items: center; gap: clamp(10px, 1.4vw, 18px); }
 
 .brand {
-  margin: 0;
-  color: var(--cream);
-  font: 400 clamp(26px, 2.6vw, 38px)/1 var(--font-display);
-  -webkit-text-stroke: 6px var(--ink);
-  paint-order: stroke fill;
-  text-shadow: 0 4px 0 var(--leaf);
-  transform: rotate(-4deg);
+  --logo-stroke: 6px;
+  --logo-depth: 3px;
+  font-size: clamp(26px, 2.6vw, 38px);
+  line-height: 1;
 }
 
 .roundStars {

@@ -45,7 +45,7 @@
   border: 3px solid var(--ink);
   border-radius: 18px;
   background: var(--orange);
-  box-shadow: 0 5px 0 var(--leaf), inset 0 -4px 0 rgba(31, 58, 95, 0.2);
+  box-shadow: 0 5px 0 var(--leaf), inset 0 -4px 0 rgba(107, 52, 18, 0.2);
   transform: rotate(-2deg);
 }
 .banner h1 {
@@ -124,7 +124,7 @@
   font: 600 clamp(17px, 1.8vw, 21px)/1.2 var(--font-body);
 }
 .nameText { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rowCritter { flex: none; width: 34px; margin: -8px 0 -4px; }
+.rowCritter { flex: none; width: 40px; }
 .youTag {
   flex: none;
   display: inline-block;
@@ -205,7 +205,7 @@
   .columns span:last-child { padding-right: 0; }
   .row { padding: 6px 12px; }
   .scoreTrack { display: none; }
-  .rowCritter { width: 28px; }
+  .rowCritter { width: 32px; }
   .book .peekCritter { display: none; }
 }
 

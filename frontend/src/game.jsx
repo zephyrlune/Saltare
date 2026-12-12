@@ -80,7 +80,7 @@ export function GameScreen({ round = 1, status = 'playing', onBack, children, fi
 				<button ref={homeRef} type="button" className={`candy-btn candy-btn--small ${styles.homeButton}`} onClick={() => setLeaving(true)}><HomeIcon />Home</button>
 				<RoundStars round={round} finished={finished} />
 				<div className={styles.topRight}>
-					<p className={styles.brand} aria-hidden="true">Saltare</p>
+					<p className={`logo-word ${styles.brand}`} aria-hidden="true" data-text="Saltare">Saltare</p>
 					<SoundToggle />
 				</div>
 			</header>

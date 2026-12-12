@@ -10,7 +10,7 @@ const CURRENT_KEY = 'saltare-current-dancer'
 export const AVATARS = [
 	{ id: 'bunny', label: 'Bunny' },
 	{ id: 'kitty', label: 'Kitty' },
-	{ id: 'bear', label: 'Bear' },
+	{ id: 'bear', label: 'Froggy' },
 ]
 
 function read(key, fallback) {

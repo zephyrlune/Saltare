@@ -59,7 +59,7 @@ function TitleScreen({ onStart, onLeaderboard, leaving, paused, profile, onChang
 
 			<section className="title-card" aria-labelledby="game-title">
 				<p className="title-ribbon"><span>a sunny dance adventure</span></p>
-				<h1 id="game-title" className="title-word" data-text="Saltare">Saltare</h1>
+				<h1 id="game-title" className="logo-word title-word" data-text="Saltare">Saltare</h1>
 				<p className="title-tagline">Watch the dance, copy the moves, and catch three shining stars!</p>
 				{profile && <DancerChip profile={profile} onClick={onChangeDancer} />}
 				<div className="title-actions">
@@ -70,8 +70,8 @@ function TitleScreen({ onStart, onLeaderboard, leaving, paused, profile, onChang
 			</section>
 
 			<div className="title-dancers" aria-hidden="true">
-				<Critter kind="kitty" className="dancer dancer-side" delay={-0.3} />
-				<Critter kind="bunny" className="dancer dancer-lead" delay={0} />
+				<Critter kind="bunny" className="dancer dancer-side" delay={-0.3} />
+				<Critter kind="kitty" className="dancer dancer-lead" delay={0} />
 				<Critter kind="bear" className="dancer dancer-side" delay={-0.6} />
 			</div>
 		</main>
@@ -150,7 +150,10 @@ function App() {
 		setSave({ status: 'saving' })
 		saveScore(dancer, score)
 			.then((result) => setSave({ status: 'saved', ...result }))
-			.catch(() => setSave({ status: 'error' }))
+			.catch((error) => {
+				console.error('[Saltare] Could not save score:', error.code || '', error.message)
+				setSave({ status: 'error' })
+			})
 	}
 
 	const restartGame = () => {
