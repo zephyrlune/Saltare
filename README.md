@@ -1,5 +1,5 @@
 # Saltare
-![alt text](image.png)
+<img width="2879" height="1799" alt="image" src="https://github.com/user-attachments/assets/317da620-2fe5-41da-841a-fb3590e547e9" />
 A camera-based dance game. A dance video plays on screen, and the player copies the movements in front of their webcam. The game has three rounds per play, and a set of simple dance movements designed for children.
 
 ## How It Works
@@ -47,6 +47,7 @@ The final output is an array of shape `(frames, 15, 3)` plus a matching list of 
 ## Dancer Profiles & Leaderboard
 
 There are no accounts or passwords, since the players are children. Instead:
+<img width="2871" height="1799" alt="image" src="https://github.com/user-attachments/assets/71671cb8-23f3-43e5-8476-a23e662e2b27" />
 
 - Before the first dance, the player makes a **dancer profile**: a name and a buddy (bunny, kitty or bear). Profiles are stored in the browser, and several kids can have profiles on one device ("Who's dancing?").
 - Each device signs in to Firebase **anonymously** (invisible, no personal data).
@@ -75,8 +76,6 @@ VITE_FIREBASE_STORAGE_BUCKET=
 VITE_FIREBASE_MESSAGING_SENDER_ID=
 VITE_FIREBASE_APP_ID=
 ```
-
-In the Firebase console, enable **Authentication → Sign-in method → Anonymous**, and publish the rules from `firestore.rules` (**Firestore Database → Rules**).
 
 Then run:
 
