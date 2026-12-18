@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import './App.css'
-import { GameResults, GameScreen, PoseGame } from './game.jsx'
+import { GameResults, GameScreen, NoScore, PoseGame } from './game.jsx'
 import { LeaderboardScreen } from './leaderboard.jsx'
 import { saveScore } from './scores.js'
 import { Critter, Sparkle, StoryBackdrop } from './scenery.jsx'
@@ -170,7 +170,7 @@ function App() {
 			setFinalScore(score)
 			setRoundScores(scoresByRound)
 			setGameStatus('finished')
-			if (profile) saveResult(profile, score)
+			if (profile && score !== null) saveResult(profile, score)
 		}
 
 		return (
@@ -178,7 +178,7 @@ function App() {
 				round={round}
 				status={gameStatus}
 				onBack={() => setScreen('title')}
-				finishedContent={<GameResults profile={profile} roundScores={roundScores} finalScore={finalScore} save={save} onRetrySave={() => saveResult(profile, finalScore)} onLeaderboard={() => setScreen('leaderboard')} onRestart={restartGame} />}
+				finishedContent={finalScore === null ? <NoScore onRestart={restartGame} /> : <GameResults profile={profile} roundScores={roundScores} finalScore={finalScore} save={save} onRetrySave={() => saveResult(profile, finalScore)} onLeaderboard={() => setScreen('leaderboard')} onRestart={restartGame} />}
 			>
 				<PoseGame key={gameKey} onRoundChange={setRound} onFinished={finishGame} />
 			</GameScreen>

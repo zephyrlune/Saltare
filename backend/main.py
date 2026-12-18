@@ -18,7 +18,10 @@ ROOT = Path(__file__).resolve().parent.parent
 OUTPUT_DIR = ROOT / "output"
 MODEL_PATH = ROOT / "models" / "pose_landmarker_full.task"
 MIN_VISIBILITY = 0.5
-JOINT_INDICES = [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 31, 32]
+# the player dances from memory, so a pose may be a bit early or late
+TIME_TOLERANCE_SECONDS = 1.0
+# same 13 joints, in the same order, as the reference .npz files
+JOINT_INDICES = [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]
 
 app = FastAPI(title="Saltare Pose API")
 app.add_middleware(
@@ -47,6 +50,14 @@ def load_reference(reference_path: Path) -> tuple[np.ndarray, float, str]:
         poses = data["keypoints_normalized"].astype(np.float32)
         fps = float(data["fps"]) if "fps" in data else 30.0
         joint_names = data["joint_names"].tolist() if "joint_names" in data else []
+    # compare in pixels: x and y normalized by width and height distort the body differently per aspect ratio
+    metadata_path = reference_path.with_name(f"{reference_path.stem}_metadata.json")
+    metadata = json.loads(metadata_path.read_text(encoding="utf-8")) if metadata_path.exists() else {}
+    width, height = metadata.get("frame_width", 0), metadata.get("frame_height", 0)
+    if width > 0 and height > 0:
+        poses[..., :2] *= (width, height)
+    else:
+        print(f"WARNING: no valid frame size for {reference_path.name}; its scores are not aspect-correct")
     return poses, fps, json.dumps(joint_names)
 
 
@@ -85,9 +96,22 @@ def pose_score(user_pose: np.ndarray, reference_pose: np.ndarray) -> tuple[float
     return float(np.clip(100.0 * (1.0 - distance / 2.0), 0.0, 100.0)), count
 
 
+def best_pose_score(user_pose: np.ndarray, poses: np.ndarray, index: int, window: int) -> tuple[float, int, int]:
+    """Best match among the reference frames within `window` frames of `index`."""
+    best = (0.0, 0, index)
+    for candidate in range(max(index - window, 0), min(index + window + 1, len(poses))):
+        score, count = pose_score(user_pose, poses[candidate])
+        if count and (not best[1] or score > best[0]):
+            best = (score, count, candidate)
+    return best
+
+
 class DanceSession:
-    def __init__(self, reference_path: Path):
-        self.poses, self.fps, self.joint_names = load_reference(reference_path)
+    def __init__(self, reference_paths: dict[str, Path], default_id: str):
+        # one reference per dance, because every round may play a different video
+        self.references = {name: load_reference(path) for name, path in reference_paths.items()}
+        self.default_id = default_id
+        self.poses, self.fps, self.joint_names = self.references[default_id]
         self.scores: list[float] = []
         self.round_scores: list[list[float]] = [[], [], []]
         self.frame_count = 0
@@ -109,20 +133,22 @@ class DanceSession:
         image = cv2.imdecode(np.frombuffer(image_bytes, dtype=np.uint8), cv2.IMREAD_COLOR)
         if image is None:
             raise HTTPException(status_code=400, detail="Invalid image frame")
-        image_rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+        image_rgb = cv2.cvtColor(cv2.flip(image, 1), cv2.COLOR_BGR2RGB)  # mirror: the player's left hand copies the dancer's screen-left hand
         result = self.landmarker.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=np.ascontiguousarray(image_rgb)))
-        pose = np.full((15, 3), np.nan, dtype=np.float32)
+        pose = np.full((len(JOINT_INDICES), 3), np.nan, dtype=np.float32)
+        height, width = image.shape[:2]
         if result.pose_landmarks:
             landmarks = result.pose_landmarks[0]
             for output_index, landmark_index in enumerate(JOINT_INDICES):
                 landmark = landmarks[landmark_index]
                 if landmark.visibility is not None and landmark.visibility >= MIN_VISIBILITY:
-                    pose[output_index] = [landmark.x, landmark.y, landmark.visibility]
+                    pose[output_index] = [landmark.x * width, landmark.y * height, landmark.visibility]
         return pose
 
 
 class StartSessionRequest(BaseModel):
     dance_id: str
+    dance_ids: list[str] = []
 
 
 @app.get("/api/health")
@@ -142,12 +168,14 @@ def dances() -> list[dict[str, object]]:
 
 @app.post("/api/sessions")
 def start_session(request: StartSessionRequest) -> dict[str, object]:
-    reference_path = next((path for path in dance_files() if dance_id(path) == request.dance_id), None)
-    if reference_path is None:
-        raise HTTPException(status_code=404, detail=f"Unknown dance: {request.dance_id}")
+    available = {dance_id(path): path for path in dance_files()}
+    wanted = [request.dance_id, *request.dance_ids]
+    for name in wanted:
+        if name not in available:
+            raise HTTPException(status_code=404, detail=f"Unknown dance: {name}")
     session_id = uuid.uuid4().hex
     with sessions_lock:
-        sessions[session_id] = DanceSession(reference_path)
+        sessions[session_id] = DanceSession({name: available[name] for name in wanted}, request.dance_id)
     session = sessions[session_id]
     return {"session_id": session_id, "reference_id": request.dance_id, "fps": session.fps, "frames": len(session.poses)}
 
@@ -158,18 +186,23 @@ def score_frame(
     frame: UploadFile = File(...),
     round_number: int = Form(1),
     reference_ms: float | None = Form(None),
+    dance_id: str | None = Form(None),
 ) -> dict[str, object]:
     session = sessions.get(session_id)
     if session is None:
         raise HTTPException(status_code=404, detail="Unknown or expired session")
+    reference = session.references.get(dance_id or session.default_id)
+    if reference is None:
+        raise HTTPException(status_code=404, detail=f"Dance not in this session: {dance_id}")
+    poses, fps, _ = reference
     pose = session.extract_pose(frame.file.read())
     if reference_ms is not None:
         # match the camera frame to the same moment in the reference video
-        reference_index = int(np.clip(round(reference_ms / 1000.0 * session.fps), 0, len(session.poses) - 1))
+        reference_index = int(np.clip(round(reference_ms / 1000.0 * fps), 0, len(poses) - 1))
     else:
-        reference_index = session.frame_count % len(session.poses)
+        reference_index = session.frame_count % len(poses)
     round_index = min(max(round_number - 1, 0), 2)
-    score, visible_joints = pose_score(pose, session.poses[reference_index])
+    score, visible_joints, reference_index = best_pose_score(pose, poses, reference_index, round(TIME_TOLERANCE_SECONDS * fps))
     session.frame_count += 1
     if visible_joints:
         session.scores.append(score)

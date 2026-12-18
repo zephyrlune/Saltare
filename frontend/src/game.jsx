@@ -114,6 +114,22 @@ function SaveStatus({ save, onRetry }) {
 	return <p className={styles.saveStatus} role="status">Saved! Your best is still <strong>{save.best}</strong></p>
 }
 
+/* shown instead of the results when not a single frame could be scored, so there is no score to show or save */
+export function NoScore({ onRestart }) {
+	return (
+		<section className={styles.results} aria-labelledby="no-score-title">
+			<div className={styles.resultsHeading}>
+				<p className={styles.resultsKicker}>Oops!</p>
+				<h2 id="no-score-title">We couldn&rsquo;t see your dance</h2>
+			</div>
+			<p className={styles.saveStatus} role="status">Show your whole body to the camera, or ask a grown-up for help.</p>
+			<div className={styles.resultActions}>
+				<button type="button" className="candy-btn candy-btn--sky" onClick={onRestart}>Try again</button>
+			</div>
+		</section>
+	)
+}
+
 export function GameResults({ profile, roundScores = [], finalScore = 0, save = { status: 'idle' }, onRetrySave, onLeaderboard, onRestart }) {
 	const fanfareRef = useRef(false)
 	useEffect(() => {
@@ -154,22 +170,22 @@ export function GameResults({ profile, roundScores = [], finalScore = 0, save = 
 }
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000'
-const REFERENCE_VIDEO = '/reference-dance.mp4'
+/* one entry per round: the dance video to play and the id of its pose file (output/<danceId>_pose.npz) */
+const ROUNDS = [
+	{ video: '/reference-dance.mp4', danceId: 'reference-dance' },
+	{ video: '/reference-dance.mp4', danceId: 'reference-dance' },
+	{ video: '/reference-dance.mp4', danceId: 'reference-dance' },
+]
 
-/* round flow: watch the move DEMO_PLAYS times → 3-2-1 → record RECORD_SECONDS */
-const MOVE_SECONDS = 3
+/* round flow: watch the whole video DEMO_PLAYS times → 3-2-1 → dance from memory for as long as the video lasts */
 const DEMO_PLAYS = 3
-const RECORD_SECONDS = 3
 const SEND_INTERVAL_MS = 160
-/* each round uses its own 3-second piece of the reference video: 0–3s, 3–6s, 6–9s */
-const moveStartFor = (round) => (round - 1) * MOVE_SECONDS
 
-function seekAndPlay(video, start, play) {
+function playFromStart(video) {
 	if (!video) return
 	const go = () => {
-		video.currentTime = start
-		if (play) video.play().catch(() => {})
-		else video.pause()
+		video.currentTime = 0
+		video.play().catch(() => {})
 	}
 	if (video.readyState >= 1) go()
 	else video.addEventListener('loadedmetadata', go, { once: true })
@@ -180,14 +196,14 @@ function phaseMessage(phase, demoPlay, round, error) {
 	switch (phase) {
 		case 'demo': return `Watch the move! (${demoPlay} of ${DEMO_PLAYS})`
 		case 'countdown': return 'Get ready to copy!'
-		case 'record': return 'Your turn — copy the move!'
+		case 'record': return 'Your turn — dance from memory!'
 		case 'roundDone': return round < TOTAL_ROUNDS ? 'Great job! Next move coming…' : 'Great job!'
 		case 'finishing': return 'Counting your stars…'
 		default: return 'Turning on the camera…'
 	}
 }
 
-export function PoseGame({ danceId = 'test_video', onRoundChange, onFinished }) {
+export function PoseGame({ onRoundChange, onFinished }) {
 	const rootRef = useRef(null)
 	const cameraRef = useRef(null)
 	const moveRef = useRef(null)
@@ -226,23 +242,21 @@ export function PoseGame({ danceId = 'test_video', onRoundChange, onFinished }) 
 		setPhase(next)
 		rootRef.current?.style.setProperty('--progress', '0')
 		const video = moveRef.current
-		const start = moveStartFor(roundRef.current)
 		if (next === 'demo') {
 			playsRef.current = 1
 			setDemoPlay(1)
-			seekAndPlay(video, start, true)
+			/* swapped by hand, so the new video is in place before we try to play it */
+			const source = ROUNDS[roundRef.current - 1].video
+			if (video && video.getAttribute('src') !== source) video.src = source
+			playFromStart(video)
 		}
-		if (next === 'countdown') {
-			setCountdown(3)
-			seekAndPlay(video, start, false)
-		}
+		if (next === 'countdown') setCountdown(3)
 		if (next === 'record') {
 			lastSentRef.current = 0
-			seekAndPlay(video, start, true)
 			sounds.go()
 		}
 		if (next === 'roundDone') sounds.cheer()
-		if (next === 'roundDone' || next === 'finishing' || next === 'error') video?.pause()
+		if (next !== 'demo') video?.pause()
 	}, [])
 
 	/* a "tock" for each number of the 3-2-1 */
@@ -283,12 +297,13 @@ export function PoseGame({ danceId = 'test_video', onRoundChange, onFinished }) 
 			enterPhase('finishing')
 			const sessionId = sessionRef.current
 			sessionRef.current = null
-			let result = { score: 0, round_scores: [] }
+			let result = { score: 0, round_scores: [], frames_scored: 0 }
 			try {
 				const response = await fetch(`${API_URL}/api/sessions/${sessionId}/finish`, { method: 'POST' })
 				if (response.ok) result = await response.json()
 			} catch { /* keep the zero result */ }
-			if (active) onFinishedRef.current?.(result.score, result.round_scores || [])
+			/* a real 0 still counts; only a dance with no scored frame has no score */
+			if (active) onFinishedRef.current?.(result.frames_scored > 0 ? result.score : null, result.round_scores || [])
 		}
 
 		const sendFrame = (time, elapsed) => {
@@ -302,13 +317,14 @@ export function PoseGame({ danceId = 'test_video', onRoundChange, onFinished }) 
 			lastSentRef.current = time
 			sendingRef.current = true
 			const roundNumber = roundRef.current
-			const referenceMs = Math.round(moveStartFor(roundNumber) * 1000 + elapsed)
+			const referenceMs = Math.round(elapsed)
 			canvas.toBlob(async (blob) => {
 				try {
 					const form = new FormData()
 					form.append('frame', blob, 'camera.jpg')
 					form.append('round_number', String(roundNumber))
 					form.append('reference_ms', String(referenceMs))
+					form.append('dance_id', ROUNDS[roundNumber - 1].danceId)
 					const response = await fetch(`${API_URL}/api/sessions/${sessionId}/frames`, { method: 'POST', body: form })
 					if (response.ok && active) setScore((await response.json()).average_score)
 				} catch { /* a dropped frame is fine */ } finally {
@@ -322,27 +338,25 @@ export function PoseGame({ danceId = 'test_video', onRoundChange, onFinished }) 
 			frameLoopRef.current = requestAnimationFrame(tick)
 			const current = phaseRef.current
 			const video = moveRef.current
-			const start = moveStartFor(roundRef.current)
 
 			if (current === 'demo' && video && video.readyState >= 1) {
-				const played = video.currentTime - start
-				setProgress(Math.min(1, Math.max(0, played / MOVE_SECONDS)))
-				if (played >= MOVE_SECONDS || video.ended) {
+				setProgress(Math.min(1, video.currentTime / video.duration))
+				if (video.ended) {
 					if (playsRef.current >= DEMO_PLAYS) {
 						enterPhase('countdown')
 					} else {
 						playsRef.current += 1
 						setDemoPlay(playsRef.current)
-						seekAndPlay(video, start, true)
+						playFromStart(video)
 					}
 				}
 			}
 
 			if (current === 'record') {
 				const elapsed = Math.max(0, time - phaseStartRef.current)
-				setProgress(Math.min(1, elapsed / (RECORD_SECONDS * 1000)))
-				if (video && video.currentTime - start >= MOVE_SECONDS) video.pause()
-				if (elapsed >= RECORD_SECONDS * 1000) {
+				const recordMs = video.duration * 1000
+				setProgress(Math.min(1, elapsed / recordMs))
+				if (elapsed >= recordMs) {
 					if (roundRef.current < TOTAL_ROUNDS) enterPhase('roundDone')
 					else finish()
 					return
@@ -368,7 +382,7 @@ export function PoseGame({ danceId = 'test_video', onRoundChange, onFinished }) 
 				return
 			}
 			try {
-				const response = await fetch(`${API_URL}/api/sessions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dance_id: danceId }) })
+				const response = await fetch(`${API_URL}/api/sessions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dance_id: ROUNDS[0].danceId, dance_ids: ROUNDS.map((entry) => entry.danceId) }) })
 				if (!response.ok) throw new Error('session')
 				const session = await response.json()
 				if (!active) return
@@ -391,15 +405,23 @@ export function PoseGame({ danceId = 'test_video', onRoundChange, onFinished }) 
 			streamRef.current?.getTracks().forEach((track) => track.stop())
 			if (sessionRef.current) fetch(`${API_URL}/api/sessions/${sessionRef.current}/finish`, { method: 'POST' }).catch(() => {})
 		}
-	}, [danceId, enterPhase])
+	}, [enterPhase])
 
 	const recording = phase === 'record'
+	/* from the countdown on, the player dances from memory */
+	const moveHidden = ['countdown', 'record', 'roundDone', 'finishing'].includes(phase)
 
 	return (
 		<div ref={rootRef} className={`${styles.poseGame} ${styles[`phase_${phase}`] || ''}`}>
 			<section className={`${styles.panel} ${styles.movePanel}`} aria-label="Dance move to copy">
 				<span className={styles.panelTag}><Sparkle className={styles.tagSparkle} color="var(--sun)" />Copy this move</span>
-				<video ref={moveRef} className={styles.moveFeed} src={REFERENCE_VIDEO} muted playsInline preload="auto" aria-label="Dance move video" />
+				<video ref={moveRef} className={styles.moveFeed} src={ROUNDS[0].video} muted playsInline preload="auto" aria-label="Dance move video" />
+				{moveHidden && (
+					<div className={styles.cameraWaiting}>
+						<Critter kind="bunny" className={styles.waitingCritter} still />
+						<p>Now dance it from memory!</p>
+					</div>
+				)}
 				{phase === 'demo' && (
 					<div className={styles.playDots} role="img" aria-label={`Watching ${demoPlay} of ${DEMO_PLAYS}`}>
 						{Array.from({ length: DEMO_PLAYS }, (_, index) => {
