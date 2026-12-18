@@ -8,6 +8,7 @@ import { SoundToggle } from './SoundToggle.jsx'
 import { startMusic } from './music.js'
 import { DancerChip, DancerPicker } from './dancers.jsx'
 import { chooseProfile, createProfile, loadProfiles } from './profiles.js'
+import { characterFor } from './dances.js'
 
 function PlayIcon() {
 	return <svg className="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" fill="currentColor" /></svg>
@@ -90,6 +91,8 @@ function App() {
 	const [picker, setPicker] = useState(null) // null | { thenStart: boolean }
 	const [save, setSave] = useState({ status: 'idle' })
 	const profile = dancers.profiles.find((dancer) => dancer.id === dancers.currentId) || null
+	/* whose videos the game shows */
+	const character = characterFor(profile?.avatar)
 
 	/* browsers only allow sound after the first tap or key press, so start the music then */
 	useEffect(() => {
@@ -180,7 +183,7 @@ function App() {
 				onBack={() => setScreen('title')}
 				finishedContent={finalScore === null ? <NoScore onRestart={restartGame} /> : <GameResults profile={profile} roundScores={roundScores} finalScore={finalScore} save={save} onRetrySave={() => saveResult(profile, finalScore)} onLeaderboard={() => setScreen('leaderboard')} onRestart={restartGame} />}
 			>
-				<PoseGame key={gameKey} onRoundChange={setRound} onFinished={finishGame} />
+				<PoseGame key={gameKey} character={character} onRoundChange={setRound} onFinished={finishGame} />
 			</GameScreen>
 		)
 	}

@@ -1,0 +1,23 @@
+{
+  "source_video": "IMG_5208.MOV",
+  "num_frames": 177,
+  "fps": 30.0,
+  "frame_width": 1080,
+  "frame_height": 1920,
+  "num_joints": 13,
+  "joint_names": [
+    "nose",
+    "left_shoulder",
+    "right_shoulder",
+    "left_elbow",
+    "right_elbow",
+    "left_wrist",
+    "right_wrist",
+    "left_hip",
+    "right_hip",
+    "left_knee",
+    "right_knee",
+    "left_ankle",
+    "right_ankle"
+  ]
+}

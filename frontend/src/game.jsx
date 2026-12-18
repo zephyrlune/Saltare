@@ -3,6 +3,7 @@ import styles from './game.module.css'
 import { Critter, Sparkle, StarShape, StoryBackdrop } from './scenery.jsx'
 import { SoundToggle } from './SoundToggle.jsx'
 import { sounds } from './music.js'
+import { DEFAULT_CHARACTER, markGameStarted, pickDances, videoPath } from './dances.js'
 
 const TOTAL_ROUNDS = 3
 
@@ -170,13 +171,6 @@ export function GameResults({ profile, roundScores = [], finalScore = 0, save = 
 }
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000'
-/* one entry per round: the dance video to play and the id of its pose file (output/<danceId>_pose.npz) */
-const ROUNDS = [
-	{ video: '/reference-dance.mp4', danceId: 'reference-dance' },
-	{ video: '/reference-dance.mp4', danceId: 'reference-dance' },
-	{ video: '/reference-dance.mp4', danceId: 'reference-dance' },
-]
-
 /* round flow: watch the whole video DEMO_PLAYS times → 3-2-1 → dance from memory for as long as the video lasts */
 const DEMO_PLAYS = 3
 const SEND_INTERVAL_MS = 160
@@ -203,7 +197,9 @@ function phaseMessage(phase, demoPlay, round, error) {
 	}
 }
 
-export function PoseGame({ onRoundChange, onFinished }) {
+export function PoseGame({ character = DEFAULT_CHARACTER, onRoundChange, onFinished }) {
+	/* one dance per round, drawn once when the game mounts */
+	const [dances] = useState(pickDances)
 	const rootRef = useRef(null)
 	const cameraRef = useRef(null)
 	const moveRef = useRef(null)
@@ -246,7 +242,7 @@ export function PoseGame({ onRoundChange, onFinished }) {
 			playsRef.current = 1
 			setDemoPlay(1)
 			/* swapped by hand, so the new video is in place before we try to play it */
-			const source = ROUNDS[roundRef.current - 1].video
+			const source = videoPath(character, dances[roundRef.current - 1])
 			if (video && video.getAttribute('src') !== source) video.src = source
 			playFromStart(video)
 		}
@@ -257,7 +253,7 @@ export function PoseGame({ onRoundChange, onFinished }) {
 		}
 		if (next === 'roundDone') sounds.cheer()
 		if (next !== 'demo') video?.pause()
-	}, [])
+	}, [character, dances])
 
 	/* a "tock" for each number of the 3-2-1 */
 	useEffect(() => {
@@ -324,7 +320,7 @@ export function PoseGame({ onRoundChange, onFinished }) {
 					form.append('frame', blob, 'camera.jpg')
 					form.append('round_number', String(roundNumber))
 					form.append('reference_ms', String(referenceMs))
-					form.append('dance_id', ROUNDS[roundNumber - 1].danceId)
+					form.append('dance_id', dances[roundNumber - 1])
 					const response = await fetch(`${API_URL}/api/sessions/${sessionId}/frames`, { method: 'POST', body: form })
 					if (response.ok && active) setScore((await response.json()).average_score)
 				} catch { /* a dropped frame is fine */ } finally {
@@ -382,11 +378,12 @@ export function PoseGame({ onRoundChange, onFinished }) {
 				return
 			}
 			try {
-				const response = await fetch(`${API_URL}/api/sessions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dance_id: ROUNDS[0].danceId, dance_ids: ROUNDS.map((entry) => entry.danceId) }) })
+				const response = await fetch(`${API_URL}/api/sessions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dance_id: dances[0], dance_ids: dances }) })
 				if (!response.ok) throw new Error('session')
 				const session = await response.json()
 				if (!active) return
 				sessionRef.current = session.session_id
+				markGameStarted()
 				onRoundChangeRef.current?.(1)
 				enterPhase('demo')
 				frameLoopRef.current = requestAnimationFrame(tick)
@@ -405,7 +402,7 @@ export function PoseGame({ onRoundChange, onFinished }) {
 			streamRef.current?.getTracks().forEach((track) => track.stop())
 			if (sessionRef.current) fetch(`${API_URL}/api/sessions/${sessionRef.current}/finish`, { method: 'POST' }).catch(() => {})
 		}
-	}, [enterPhase])
+	}, [enterPhase, dances])
 
 	const recording = phase === 'record'
 	/* from the countdown on, the player dances from memory */
@@ -415,7 +412,9 @@ export function PoseGame({ onRoundChange, onFinished }) {
 		<div ref={rootRef} className={`${styles.poseGame} ${styles[`phase_${phase}`] || ''}`}>
 			<section className={`${styles.panel} ${styles.movePanel}`} aria-label="Dance move to copy">
 				<span className={styles.panelTag}><Sparkle className={styles.tagSparkle} color="var(--sun)" />Copy this move</span>
-				<video ref={moveRef} className={styles.moveFeed} src={ROUNDS[0].video} muted playsInline preload="auto" aria-label="Dance move video" />
+				<video ref={moveRef} className={styles.moveFeed} src={videoPath(character, dances[0])} muted playsInline preload="auto" aria-label="Dance move video" />
+				{/* fetch the next round's video while this round plays */}
+				{round < TOTAL_ROUNDS && <video src={videoPath(character, dances[round])} muted preload="auto" hidden />}
 				{moveHidden && (
 					<div className={styles.cameraWaiting}>
 						<Critter kind="bunny" className={styles.waitingCritter} still />
