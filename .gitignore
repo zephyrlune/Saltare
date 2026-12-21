@@ -1,3 +1,19 @@
 .venv/
 __pycache__/
 data/reference_videos/*.mp4
+
+# raw / private media
+data/*.MOV
+data/*.mov
+data/*.mp4
+data/reference_videos/
+frontend/public/reference-dance.mp4
+
+# logs, pid, secrets, caches
+*.log
+*.pid
+.env.local
+node_modules/
+venv/
+dist/
+.env
