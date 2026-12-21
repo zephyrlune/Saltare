@@ -1,72 +1,81 @@
 # Saltare
-<img width="2879" height="1799" alt="image" src="https://github.com/user-attachments/assets/317da620-2fe5-41da-841a-fb3590e547e9" />
-A camera-based dance game. A dance video plays on screen, and the player copies the movements in front of their webcam. The game has three rounds per play, and a set of simple dance movements designed for children.
 
-## How It Works
+![Home](docs/screenshots/home.jpg)
 
-1. A reference dance video is processed once to extract a skeleton (a set of joint positions) for every frame.
-2. During the game, the reference skeleton is drawn on screen so the player knows which pose to copy.
-3. The player's webcam feed is processed with the same pose model.
-4. The player's joints are compared with the reference joints frame by frame, and the similarity becomes the round score.
-5. After round 3, the total score is saved automatically to the current dancer's leaderboard entry, which keeps only their best score.
+A webcam dance game for kids. A character dances on screen, the player copies the moves, and each of the three rounds gets a score.
 
-## Tech Stack
+## How it works
 
-| Layer | Technology |
-| --- | --- |
-| Frontend | React, Vite |
-| Pose model | MediaPipe Pose Landmarker |
-| Data | Own video dataset of simple children's dance movements |
-| Backend | Python, FastAPI, Uvicorn |
-| Video and image processing | OpenCV, NumPy |
-| Leaderboard | Firebase Firestore, Firebase Anonymous Auth |
+1. Each reference dance video is run through MediaPipe once, and the 13 joint positions per frame are saved to `output/IMG_*_pose.npz`.
+2. During play, the frontend sends webcam frames to the backend, which extracts the player's pose with the same model.
+3. The player's pose is compared with the reference and turned into a score from 0 to 100.
+4. After round 3 the total is saved to the leaderboard. Only a dancer's best score is kept.
 
-## Pose Extraction
+The dancing characters (bunny, kitty, froggy) were animated in Blender to follow the reference dancers, then rendered to video.
 
-Pose extraction uses the MediaPipe Pose Landmarker in video mode. Instead of using all 33 landmarks, the game keeps 15 joints that are enough to describe a dance movement.
+## Scoring
 
-```python
-JOINTS = {
-    "nose": 0,
-    "left_shoulder": 11, "right_shoulder": 12,
-    "left_elbow": 13,    "right_elbow": 14,
-    "left_wrist": 15,    "right_wrist": 16,
-    "left_hip": 23,      "right_hip": 24,
-    "left_knee": 25,     "right_knee": 26,
-    "left_ankle": 27,    "right_ankle": 28,
-    "left_foot": 31,     "right_foot": 32,
-}
-```
+The score is rule-based, not learned:
 
-- Stores one array of shape `(15, 3)` per frame, containing `x`, `y`, and `visibility` for each joint.
-- Marks a joint as `NaN` when it is not detected, has visibility below `MIN_VISIBILITY` (0.5), or falls outside the frame.
+| Part | Weight | What it checks |
+| --- | --- | --- |
+| Motion | 0.6 | Do the arms move like the reference? (correlation of wrist and elbow paths) |
+| Pose | 0.2 | Distance between joints after normalizing body size, arms weighted higher |
+| Timing | 0.2 | Up to 1.2 s late is free, then less up to 2 s |
 
-The final output is an array of shape `(frames, 15, 3)` plus a matching list of timestamps in milliseconds.
+A mirrored pose also counts, since kids often copy like a mirror.
 
+## Move classifier (experiment)
 
-## Dancer Profiles & Leaderboard
+We also trained a small model to recognize which of the 9 moves is being danced, using 13 joints over 25 frames (10 fps). The data was recorded through the game itself, so only keypoints are saved, never video: 27 clips from one player across 3 sessions. Public dance datasets (e.g. AIST++) have adult professional dancers doing different moves, so they don't match our 9 kid moves.
 
-There are no accounts or passwords, since the players are children. Instead:
-<img width="2871" height="1799" alt="image" src="https://github.com/user-attachments/assets/71671cb8-23f3-43e5-8476-a23e662e2b27" />
+Leave-one-session-out CV, chance is 11%:
 
-- Before the first dance, the player makes a **dancer profile**: a name and a buddy (bunny, kitty or bear). Profiles are stored in the browser, and several kids can have profiles on one device ("Who's dancing?").
-- Each device signs in to Firebase **anonymously** (invisible, no personal data).
-- Firestore keeps one document per dancer in `players/{dancerId}` with their best score. The rules in [`firestore.rules`](firestore.rules) only let the device that created a dancer update it, only allow scores from 0 to 100, and never let a best score go down.
+| Experiment | CV accuracy | Reference dancers |
+| --- | --- | --- |
+| Baseline MLP | 18.5% | 33.3% |
+| E1 GRU | 14.8% | 44.4% |
+| E2 GRU + augmentation | 22.2% | 44.4% |
+| E3 1D-CNN + augmentation | **33.3%** | **55.6%** |
+| E4 GRU + aug, lr 1e-4 | 14.8% | 22.2% |
 
-## Getting Started
+The data is too small for the classifier to be used in the game yet, so `WEIGHT_CLASSIFIER` is 0. Details and commands are in [`training/README.md`](training/README.md). Results are in `experiments/`.
 
-###  Backend
+## Pose model comparison
+
+Run on 9 dance videos (1,860 frames) on a 4-core CPU:
+
+| Model | ms/frame | Jitter |
+| --- | --- | --- |
+| MediaPipe Lite | 17.3 | 0.043 |
+| **MediaPipe Full** (used) | 20.6 | **0.034** |
+| YOLO26n-pose | 38.3 | 0.052 |
+
+All three found the dancer in every frame. Full is a bit slower than Lite but the most stable.
+
+## Profiles and leaderboard
+
+![New dancer](docs/screenshots/new-dancer.jpg)
+
+No accounts or passwords. A player picks a name and a buddy, and the profile is stored in the browser. Each device signs in to Firebase anonymously. [`firestore.rules`](firestore.rules) only lets the device that made a dancer update it, keeps scores between 0 and 100, and never lowers a best score.
+
+![Result](docs/screenshots/result.jpg)
+![Leaderboard](docs/screenshots/leaderboard.jpg)
+
+## Tech stack
+
+React + Vite, FastAPI, MediaPipe Pose Landmarker, OpenCV, NumPy, PyTorch, Firebase (Firestore + Anonymous Auth), Blender.
+
+## Running it
+
+Backend:
 
 ```powershell
 pip install -r requirements.txt
 python -m uvicorn backend.main:app --reload --port 8000
 ```
 
-The API runs at `http://127.0.0.1:8000`.
-
-### Frontend
-
-Create a `.env` file in the frontend folder with your Firebase config:
+Frontend (put your Firebase config in `frontend/.env`):
 
 ```
 VITE_FIREBASE_API_KEY=
@@ -77,11 +86,10 @@ VITE_FIREBASE_MESSAGING_SENDER_ID=
 VITE_FIREBASE_APP_ID=
 ```
 
-Then run:
-
 ```bash
+cd frontend
 npm install
 npm run dev
 ```
 
-The app runs at `http://localhost:5173`. 
+Open `http://localhost:5173`.

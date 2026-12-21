@@ -17,3 +17,6 @@ node_modules/
 venv/
 dist/
 .env
+
+# raw dance videos (private)
+videosaltare/

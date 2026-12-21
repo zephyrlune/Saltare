@@ -14,6 +14,11 @@ from mediapipe.tasks import python
 from mediapipe.tasks.python import vision
 from pydantic import BaseModel
 
+try:
+    from .recorder import RoundRecorder, recording_tag
+except ImportError:  # imported as a top-level module, e.g. by backend/extract_pose.py
+    from recorder import RoundRecorder, recording_tag
+
 ROOT = Path(__file__).resolve().parent.parent
 OUTPUT_DIR = ROOT / "output"
 MODEL_PATH = ROOT / "models" / "pose_landmarker_full.task"
@@ -243,6 +248,8 @@ class DanceSession:
         self.round_scores: list[float | None] = [None, None, None]
         self.frame_count = 0
         self.buffer = ScoreBuffer()
+        tag = recording_tag()
+        self.recorder = RoundRecorder(tag) if tag else None
         self.landmarker = vision.PoseLandmarker.create_from_options(
             vision.PoseLandmarkerOptions(
                 base_options=python.BaseOptions(model_asset_path=str(MODEL_PATH)),
@@ -330,6 +337,8 @@ def score_frame(
     else:
         time = (session.frame_count % len(poses)) / fps
     round_index = min(max(round_number - 1, 0), 2)
+    if session.recorder is not None:
+        session.recorder.add(round_index, dance_id or session.default_id, time, pose)
     result = session.buffer.add((round_index, dance_id or session.default_id), time, pose, poses, fps)
     session.frame_count += 1
     if result is None:
@@ -355,5 +364,8 @@ def finish_session(session_id: str) -> dict[str, object]:
     finished = [value for value in session.round_scores if value is not None]
     average = float(np.mean(finished)) if finished else 0.0
     round_scores = [0 if value is None else round(value) for value in session.round_scores]
+    if session.recorder is not None:
+        for path in session.recorder.save(session.round_scores):
+            print(f"recorded {path.relative_to(ROOT)}")
     session.close()
     return {"score": round(average), "round_scores": round_scores, "frames_scored": session.frames_scored}

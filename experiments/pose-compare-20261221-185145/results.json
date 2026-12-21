@@ -1,0 +1,113 @@
+{
+  "videos": [
+    "/mnt/user-data/uploads/Saltare/videosaltare/5205.MOV",
+    "/mnt/user-data/uploads/Saltare/videosaltare/5213.MOV",
+    "/mnt/user-data/uploads/Saltare/videosaltare/IMG_5207.MOV",
+    "/mnt/user-data/uploads/Saltare/videosaltare/IMG_5208.MOV",
+    "/mnt/user-data/uploads/Saltare/videosaltare/IMG_5209.MOV",
+    "/mnt/user-data/uploads/Saltare/videosaltare/IMG_5214.MOV",
+    "/mnt/user-data/uploads/Saltare/videosaltare/IMG_5215.MOV",
+    "/mnt/user-data/uploads/Saltare/videosaltare/IMG_5216.MOV",
+    "/mnt/user-data/uploads/Saltare/videosaltare/IMG_5217.MOV"
+  ],
+  "results": {
+    "MediaPipe Lite": {
+      "frames": 1860,
+      "ms_per_frame_mean": 17.27172961928295,
+      "ms_per_frame_median": 16.97761300010825,
+      "fps": 57.89808097062579,
+      "detection_rate": 1.0,
+      "joints_seen_per_frame": 12.961290322580645,
+      "per_joint_seen_rate": {
+        "nose": 1.0,
+        "left_shoulder": 1.0,
+        "right_shoulder": 1.0,
+        "left_elbow": 0.9887096774193549,
+        "right_elbow": 0.9930107526881721,
+        "left_wrist": 0.9897849462365591,
+        "right_wrist": 0.9897849462365591,
+        "left_hip": 1.0,
+        "right_hip": 1.0,
+        "left_knee": 1.0,
+        "right_knee": 1.0,
+        "left_ankle": 1.0,
+        "right_ankle": 1.0
+      },
+      "mean_confidence_seen": 0.9710865616798401,
+      "jitter": 0.04283531837993198,
+      "model_file_mb": 5.777746,
+      "parameters": null
+    },
+    "MediaPipe Full": {
+      "frames": 1860,
+      "ms_per_frame_mean": 20.639523783472384,
+      "ms_per_frame_median": 20.316898999908517,
+      "fps": 48.450730282874794,
+      "detection_rate": 1.0,
+      "joints_seen_per_frame": 12.968817204301075,
+      "per_joint_seen_rate": {
+        "nose": 1.0,
+        "left_shoulder": 1.0,
+        "right_shoulder": 1.0,
+        "left_elbow": 0.9924731182795699,
+        "right_elbow": 0.9956989247311828,
+        "left_wrist": 0.9935483870967742,
+        "right_wrist": 0.989247311827957,
+        "left_hip": 1.0,
+        "right_hip": 1.0,
+        "left_knee": 1.0,
+        "right_knee": 0.9983870967741936,
+        "left_ankle": 1.0,
+        "right_ankle": 0.9994623655913979
+      },
+      "mean_confidence_seen": 0.97451251745224,
+      "jitter": 0.03365949230889479,
+      "model_file_mb": 9.398198,
+      "parameters": null
+    },
+    "YOLO26n-pose": {
+      "frames": 1860,
+      "ms_per_frame_mean": 38.32776847327569,
+      "ms_per_frame_median": 37.28914600014832,
+      "fps": 26.090744121908823,
+      "detection_rate": 1.0,
+      "joints_seen_per_frame": 12.920430107526881,
+      "per_joint_seen_rate": {
+        "nose": 0.9715053763440861,
+        "left_shoulder": 0.9989247311827957,
+        "right_shoulder": 0.9989247311827957,
+        "left_elbow": 0.9935483870967742,
+        "right_elbow": 0.9935483870967742,
+        "left_wrist": 0.9876344086021506,
+        "right_wrist": 0.9870967741935484,
+        "left_hip": 1.0,
+        "right_hip": 1.0,
+        "left_knee": 0.9973118279569892,
+        "right_knee": 0.9973118279569892,
+        "left_ankle": 0.9973118279569892,
+        "right_ankle": 0.9973118279569892
+      },
+      "mean_confidence_seen": 0.9888600707054138,
+      "jitter": 0.05158614656991429,
+      "model_file_mb": 7.878574,
+      "parameters": 3679464
+    }
+  },
+  "agreement": {
+    "MediaPipe Lite vs MediaPipe Full": {
+      "mean_distance_shoulder_widths": 0.05807246267795563,
+      "share_within_0.2": 0.9797501971036142,
+      "joints_compared": 24099
+    },
+    "MediaPipe Lite vs YOLO26n-pose": {
+      "mean_distance_shoulder_widths": 0.0937209501862526,
+      "share_within_0.2": 0.9456372201609204,
+      "joints_compared": 23987
+    },
+    "MediaPipe Full vs YOLO26n-pose": {
+      "mean_distance_shoulder_widths": 0.08244549483060837,
+      "share_within_0.2": 0.9618734113921413,
+      "joints_compared": 23999
+    }
+  }
+}
